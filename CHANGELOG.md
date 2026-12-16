@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.0.2] - 2026-12-16
+
+### Deutsch
+- Graph-Darstellung grundlegend überarbeitet: dichteunabhängige Kartengrößen, Barycenter-Sortierung externer Ziele, glatte Bezier-Verbindungen, kollisionsfreie Label-Pills mit Ein/Aus-Toggle und automatisches Fit-to-Screen.
+
+### English
+- Overhauled Graph view: density-independent card sizing, barycenter sorting of external targets, smooth Bezier edge routing, collision-free label pills with toggle, and automatic fit-to-screen.
+
 ## [1.0.1] - 2026-12-16
 
 ### Deutsch
