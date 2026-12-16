@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to DockerNet Android will be documented in this file.
+
+---
+
+## [1.0.0] - 2026-12-16
+
+### Deutsch
+- Erstes Release der nativen DockerNet Android-App (`de.fisch981.dockernet`) mit Jetpack Compose & Material 3 (AMOLED Dark).
+- 4 Tabs: Stacks & Container (Standardansicht), Compose-Canvas-Topologie-Graph mit Pinch-to-Zoom & Touch-Mehrfachauswahl, Traffic-Feed und Einstellungen.
+- Unterstützung für Live-WebSocket-Stream (`/ws/topology`), historische Verbindungen (`Nur Live` bis `24 Std`), Filter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`), dynamische Port/Protokoll-Liste mit Dienstnamen, Suchfeld-Markierung, lokale TLS-Zertifikate und Offline-Mock-Modus.
+- R8-Code-Optimierung und Resource-Shrinking aktiviert.
+
+### English
+- Initial release of the native DockerNet Android app (`de.fisch981.dockernet`) built with Jetpack Compose & Material 3 (AMOLED Dark).
+- 4 tabs: Stacks & Containers (default view), Compose Canvas topology graph with pinch-to-zoom & touch multi-select, Traffic feed, and Settings.
+- Supports live WebSocket streaming (`/ws/topology`), historical connections (`Live only` to `24h`), direction filters (`All`, `Active`, `Internal only`, `External`), dynamic port/protocol filter with service labels, search highlighting, local TLS acceptance, and offline mock mode.
+- R8 code optimization and resource shrinking enabled.

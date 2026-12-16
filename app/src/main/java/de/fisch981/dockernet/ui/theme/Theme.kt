@@ -1,0 +1,44 @@
+package de.fisch981.dockernet.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+object DockerNetColors {
+    val CanvasBg = Color(0xFF06090F)
+    val Surface = Color(0xFF0D1320)
+    val Card = Color(0xFF101829)
+    val Border = Color(0xFF1E293B)
+    val TextPrimary = Color(0xFFF1F5F9)
+    val TextSecondary = Color(0xFF94A3B8)
+    val CyanInternal = Color(0xFF00F0FF)
+    val PinkExternal = Color(0xFFFF3E8A)
+    val IndigoHist = Color(0xFF818CF8)
+    val AmberAccent = Color(0xFFF59E0B)
+    val EmeraldLive = Color(0xFF00E676)
+    val RoseError = Color(0xFFFB7185)
+}
+
+private val DarkColors = darkColorScheme(
+    primary = DockerNetColors.CyanInternal,
+    onPrimary = Color(0xFF03151B),
+    secondary = DockerNetColors.IndigoHist,
+    tertiary = DockerNetColors.PinkExternal,
+    background = DockerNetColors.CanvasBg,
+    onBackground = DockerNetColors.TextPrimary,
+    surface = DockerNetColors.Surface,
+    onSurface = DockerNetColors.TextPrimary,
+    surfaceVariant = DockerNetColors.Card,
+    onSurfaceVariant = DockerNetColors.TextSecondary,
+    outline = DockerNetColors.Border,
+    error = DockerNetColors.RoseError,
+)
+
+@Composable
+fun DockerNetTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = DarkColors,
+        content = content,
+    )
+}

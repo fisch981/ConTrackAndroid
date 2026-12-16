@@ -1,0 +1,433 @@
+package de.fisch981.dockernet.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import de.fisch981.dockernet.data.AppSettings
+import de.fisch981.dockernet.data.ConnectionEdge
+import de.fisch981.dockernet.data.ContainerNode
+import de.fisch981.dockernet.data.ExternalNode
+import de.fisch981.dockernet.data.FilterMode
+import de.fisch981.dockernet.data.GroupByMode
+import de.fisch981.dockernet.data.HistoryWindow
+import de.fisch981.dockernet.data.MockTopologyProvider
+import de.fisch981.dockernet.data.SettingsRepository
+import de.fisch981.dockernet.data.TopologySnapshot
+import de.fisch981.dockernet.data.TopologyWebSocketClient
+import de.fisch981.dockernet.data.WellKnownPorts
+import de.fisch981.dockernet.data.WsStreamEvent
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PortProtoOption(
+    val key: String,
+    val protocol: String,
+    val port: Int,
+    val serviceName: String?,
+    val totalCount: Int,
+    val hasActive: Boolean,
+)
+
+sealed interface InspectorTarget {
+    data class Container(val node: ContainerNode) : InspectorTarget
+    data class Edge(val edge: ConnectionEdge) : InspectorTarget
+    data class External(val node: ExternalNode) : InspectorTarget
+}
+
+enum class ConnectionStatus {
+    CONNECTING,
+    LIVE,
+    MOCK,
+    DISCONNECTED,
+}
+
+data class FilteredTopology(
+    val containers: List<ContainerNode>,
+    val externals: List<ExternalNode>,
+    val edges: List<ConnectionEdge>,
+    val availablePortProtos: List<PortProtoOption>,
+    val searchMatchedIds: Set<String>,
+    val groups: Map<String, List<ContainerNode>>,
+)
+
+object TopologyFilterEngine {
+    fun getImageGroup(image: String): String {
+        val withoutTag = image.substringBefore(":")
+        val parts = withoutTag.split("/")
+        return if (parts.size >= 2) "${parts[0]}/${parts[1]}" else parts.firstOrNull().orEmpty().ifBlank { "other" }
+    }
+
+    fun getGroupKey(container: ContainerNode, groupBy: GroupByMode): String = when (groupBy) {
+        GroupByMode.STACK -> container.stack.ifBlank { "standalone" }
+        GroupByMode.NETWORK -> container.primaryNetwork.ifBlank { "host" }
+        GroupByMode.IMAGE -> getImageGroup(container.image)
+        GroupByMode.FLAT -> "Alle Container"
+    }
+
+    fun filter(
+        snapshot: TopologySnapshot,
+        groupBy: GroupByMode,
+        filterMode: FilterMode,
+        historyWindow: HistoryWindow,
+        selectedPortProtos: Set<String>,
+        searchQuery: String,
+        selectedNodeIds: Set<String>,
+        isolateSelected: Boolean,
+    ): FilteredTopology {
+        val snapshotNowMs = WellKnownPorts.parseIsoMillis(snapshot.timestamp) ?: System.currentTimeMillis()
+        val query = searchQuery.trim().lowercase()
+
+        // Available ports from all snapshot edges (active + historical)
+        val portMap = linkedMapOf<String, PortProtoOption>()
+        for (edge in snapshot.edges) {
+            val proto = edge.protocol.lowercase()
+            val key = "$proto:${edge.targetPort}"
+            val existing = portMap[key]
+            if (existing != null) {
+                portMap[key] = existing.copy(
+                    totalCount = existing.totalCount + 1,
+                    hasActive = existing.hasActive || edge.isActive,
+                )
+            } else {
+                portMap[key] = PortProtoOption(
+                    key = key,
+                    protocol = proto,
+                    port = edge.targetPort,
+                    serviceName = WellKnownPorts.getServiceName(proto, edge.targetPort),
+                    totalCount = 1,
+                    hasActive = edge.isActive,
+                )
+            }
+        }
+        val availablePortProtos = portMap.values.sortedWith(
+            compareBy<PortProtoOption> { it.protocol }.thenBy { it.port },
+        )
+
+        // 1. Filter edges by history window, direction & port/protocol
+        var edges = snapshot.edges.filter { e ->
+            if (e.isActive) true
+            else if (historyWindow.seconds <= 0L) false
+            else {
+                val lastMs = WellKnownPorts.parseIsoMillis(e.lastSeen)
+                lastMs != null && (snapshotNowMs - lastMs) <= historyWindow.seconds * 1000L
+            }
+        }
+
+        edges = when (filterMode) {
+            FilterMode.EXTERNAL -> edges.filter { it.isExternal }
+            FilterMode.INTERNAL -> edges.filter { !it.isExternal }
+            FilterMode.ALL, FilterMode.ACTIVE -> edges
+        }
+
+        if (selectedPortProtos.isNotEmpty()) {
+            edges = edges.filter { "${it.protocol.lowercase()}:${it.targetPort}" in selectedPortProtos }
+        }
+
+        val activeContainerIds = buildSet {
+            for (e in edges) {
+                add(e.source)
+                if (!e.isExternal) add(e.target)
+            }
+        }
+
+        // 2. Visible containers (note: search does NOT hide containers, it highlights them!)
+        val visibleContainers = snapshot.containers.filter { c ->
+            when (filterMode) {
+                FilterMode.ACTIVE, FilterMode.INTERNAL, FilterMode.EXTERNAL -> c.id in activeContainerIds
+                FilterMode.ALL -> true
+            }
+        }
+        val visibleContainerIds = visibleContainers.mapTo(hashSetOf()) { it.id }
+
+        val visibleExternals = if (filterMode == FilterMode.INTERNAL) {
+            emptyList()
+        } else {
+            snapshot.externalNodes.filter { ext ->
+                val hasRetainedEdge = edges.any { it.isExternal && it.target == ext.id && it.source in visibleContainerIds }
+                if (filterMode == FilterMode.ACTIVE || filterMode == FilterMode.EXTERNAL || selectedPortProtos.isNotEmpty()) {
+                    hasRetainedEdge
+                } else {
+                    ext.isActive || hasRetainedEdge
+                }
+            }
+        }
+        val visibleExtIds = visibleExternals.mapTo(hashSetOf()) { it.id }
+
+        edges = edges.filter { e ->
+            e.source in visibleContainerIds && (if (e.isExternal) e.target in visibleExtIds else e.target in visibleContainerIds)
+        }
+
+        // 3. Multi-select edge isolation
+        if (isolateSelected && selectedNodeIds.size >= 2) {
+            edges = edges.filter { it.source in selectedNodeIds && it.target in selectedNodeIds }
+        }
+
+        // 4. Search highlight matches
+        val searchMatchedIds = if (query.isEmpty()) {
+            emptySet()
+        } else {
+            buildSet {
+                for (c in visibleContainers) {
+                    val ips = c.networks.joinToString(" ") { it.ipAddress }
+                    if (
+                        c.name.lowercase().contains(query) ||
+                        c.image.lowercase().contains(query) ||
+                        c.stack.lowercase().contains(query) ||
+                        c.primaryNetwork.lowercase().contains(query) ||
+                        ips.lowercase().contains(query)
+                    ) {
+                        add(c.id)
+                    }
+                }
+                for (ext in visibleExternals) {
+                    if (ext.ip.lowercase().contains(query) || ext.hostname.orEmpty().lowercase().contains(query)) {
+                        add(ext.id)
+                    }
+                }
+            }
+        }
+
+        // 5. Group containers
+        val grouped = linkedMapOf<String, MutableList<ContainerNode>>()
+        for (c in visibleContainers) {
+            val key = getGroupKey(c, groupBy)
+            grouped.getOrPut(key) { mutableListOf() }.add(c)
+        }
+        val sortedGroups = grouped.entries
+            .sortedWith(compareByDescending<Map.Entry<String, MutableList<ContainerNode>>> { it.value.size }.thenBy { it.key })
+            .associate { it.key to it.value.sortedBy { c -> c.name } }
+
+        return FilteredTopology(
+            containers = visibleContainers,
+            externals = visibleExternals,
+            edges = edges,
+            availablePortProtos = availablePortProtos,
+            searchMatchedIds = searchMatchedIds,
+            groups = sortedGroups,
+        )
+    }
+}
+
+data class TopologyUiState(
+    val settings: AppSettings = AppSettings(),
+    val snapshot: TopologySnapshot? = null,
+    val filtered: FilteredTopology = FilteredTopology(emptyList(), emptyList(), emptyList(), emptyList(), emptySet(), emptyMap()),
+    val connectionStatus: ConnectionStatus = ConnectionStatus.CONNECTING,
+    val errorMessage: String? = null,
+    val groupBy: GroupByMode = GroupByMode.STACK,
+    val filterMode: FilterMode = FilterMode.ALL,
+    val historyWindow: HistoryWindow = HistoryWindow.MIN_5,
+    val selectedPortProtos: Set<String> = emptySet(),
+    val searchQuery: String = "",
+    val selectedNodeIds: Set<String> = emptySet(),
+    val isolateSelected: Boolean = true,
+    val multiSelectMode: Boolean = false,
+    val paused: Boolean = false,
+    val inspectorTarget: InspectorTarget? = null,
+    val healthCheckResult: String? = null,
+    val healthCheckRunning: Boolean = false,
+)
+
+class TopologyViewModel(application: Application) : AndroidViewModel(application) {
+    private val settingsRepo = SettingsRepository(application)
+    private val _uiState = MutableStateFlow(TopologyUiState())
+    val uiState: StateFlow<TopologyUiState> = _uiState.asStateFlow()
+
+    private var streamJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            settingsRepo.settings.collectLatest { settings ->
+                val historyEnum = HistoryWindow.entries.firstOrNull { it.seconds == settings.defaultHistorySeconds } ?: HistoryWindow.MIN_5
+                _uiState.update { it.copy(settings = settings, historyWindow = historyEnum) }
+                restartStream(settings)
+            }
+        }
+    }
+
+    private fun restartStream(settings: AppSettings) {
+        streamJob?.cancel()
+        streamJob = viewModelScope.launch {
+            if (settings.mockMode) {
+                _uiState.update { it.copy(connectionStatus = ConnectionStatus.MOCK, errorMessage = null) }
+                MockTopologyProvider.stream(2000L).collect { snap ->
+                    applySnapshot(snap, ConnectionStatus.MOCK, null)
+                }
+            } else {
+                TopologyWebSocketClient.streamTopology(settings.serverUrl, settings.trustLocalTls).collect { event ->
+                    when (event) {
+                        is WsStreamEvent.Connecting -> {
+                            _uiState.update { it.copy(connectionStatus = ConnectionStatus.CONNECTING) }
+                        }
+                        is WsStreamEvent.Connected -> {
+                            applySnapshot(event.snapshot, ConnectionStatus.LIVE, null)
+                        }
+                        is WsStreamEvent.Disconnected -> {
+                            _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED, errorMessage = event.reason) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applySnapshot(snapshot: TopologySnapshot, status: ConnectionStatus, error: String?) {
+        _uiState.update { state ->
+            if (state.paused && state.snapshot != null) {
+                state.copy(connectionStatus = status, errorMessage = error)
+            } else {
+                val filtered = TopologyFilterEngine.filter(
+                    snapshot = snapshot,
+                    groupBy = state.groupBy,
+                    filterMode = state.filterMode,
+                    historyWindow = state.historyWindow,
+                    selectedPortProtos = state.selectedPortProtos,
+                    searchQuery = state.searchQuery,
+                    selectedNodeIds = state.selectedNodeIds,
+                    isolateSelected = state.isolateSelected,
+                )
+                state.copy(
+                    snapshot = snapshot,
+                    filtered = filtered,
+                    connectionStatus = status,
+                    errorMessage = error,
+                )
+            }
+        }
+    }
+
+    private fun recompute() {
+        _uiState.update { state ->
+            val snap = state.snapshot ?: return@update state
+            state.copy(
+                filtered = TopologyFilterEngine.filter(
+                    snapshot = snap,
+                    groupBy = state.groupBy,
+                    filterMode = state.filterMode,
+                    historyWindow = state.historyWindow,
+                    selectedPortProtos = state.selectedPortProtos,
+                    searchQuery = state.searchQuery,
+                    selectedNodeIds = state.selectedNodeIds,
+                    isolateSelected = state.isolateSelected,
+                )
+            )
+        }
+    }
+
+    fun setGroupBy(mode: GroupByMode) {
+        _uiState.update { it.copy(groupBy = mode) }
+        recompute()
+    }
+
+    fun setFilterMode(mode: FilterMode) {
+        _uiState.update { it.copy(filterMode = mode) }
+        recompute()
+    }
+
+    fun setHistoryWindow(window: HistoryWindow) {
+        _uiState.update { it.copy(historyWindow = window) }
+        recompute()
+        viewModelScope.launch { settingsRepo.updateDefaultHistorySeconds(window.seconds) }
+    }
+
+    fun togglePortProto(key: String) {
+        _uiState.update { state ->
+            val next = state.selectedPortProtos.toMutableSet()
+            if (!next.add(key)) next.remove(key)
+            state.copy(selectedPortProtos = next)
+        }
+        recompute()
+    }
+
+    fun selectProtocolOnly(proto: String) {
+        _uiState.update { state ->
+            val keys = state.filtered.availablePortProtos
+                .filter { it.protocol.equals(proto, ignoreCase = true) }
+                .map { it.key }
+                .toSet()
+            state.copy(selectedPortProtos = keys)
+        }
+        recompute()
+    }
+
+    fun clearPortProtos() {
+        _uiState.update { it.copy(selectedPortProtos = emptySet()) }
+        recompute()
+    }
+
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        recompute()
+    }
+
+    fun togglePause() {
+        _uiState.update { it.copy(paused = !it.paused) }
+    }
+
+    fun toggleMultiSelectMode() {
+        _uiState.update { state ->
+            val nextMode = !state.multiSelectMode
+            state.copy(
+                multiSelectMode = nextMode,
+                selectedNodeIds = if (!nextMode) emptySet() else state.selectedNodeIds,
+            )
+        }
+        recompute()
+    }
+
+    fun toggleNodeSelection(nodeId: String) {
+        _uiState.update { state ->
+            val next = state.selectedNodeIds.toMutableSet()
+            if (!next.add(nodeId)) next.remove(nodeId)
+            state.copy(selectedNodeIds = next, isolateSelected = next.size >= 2)
+        }
+        recompute()
+    }
+
+    fun toggleIsolateSelected() {
+        _uiState.update { it.copy(isolateSelected = !it.isolateSelected) }
+        recompute()
+    }
+
+    fun clearNodeSelection() {
+        _uiState.update { it.copy(selectedNodeIds = emptySet(), multiSelectMode = false) }
+        recompute()
+    }
+
+    fun inspect(target: InspectorTarget?) {
+        _uiState.update { it.copy(inspectorTarget = target) }
+    }
+
+    fun updateServerUrl(url: String) {
+        viewModelScope.launch { settingsRepo.updateServerUrl(url) }
+    }
+
+    fun updateTrustLocalTls(trust: Boolean) {
+        viewModelScope.launch { settingsRepo.updateTrustLocalTls(trust) }
+    }
+
+    fun updateMockMode(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.updateMockMode(enabled) }
+    }
+
+    fun testHealth(serverUrl: String, trustLocalTls: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(healthCheckRunning = true, healthCheckResult = null) }
+            val result = TopologyWebSocketClient.checkHealth(serverUrl, trustLocalTls)
+            _uiState.update {
+                it.copy(
+                    healthCheckRunning = false,
+                    healthCheckResult = result.fold(
+                        onSuccess = { body -> "OK: $body" },
+                        onFailure = { err -> "Fehler: ${err.message}" },
+                    ),
+                )
+            }
+        }
+    }
+}
