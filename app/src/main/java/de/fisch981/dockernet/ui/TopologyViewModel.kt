@@ -135,43 +135,48 @@ object TopologyFilterEngine {
             }
         }
 
-        // 2. Visible containers (note: search does NOT hide containers, it highlights them!)
-        val visibleContainers = snapshot.containers.filter { c ->
-            when (filterMode) {
-                FilterMode.ACTIVE, FilterMode.INTERNAL, FilterMode.EXTERNAL -> c.id in activeContainerIds
-                FilterMode.ALL -> true
+        // 2. Visible containers & externals (real filtering for filterMode, port/proto, search, and isolation)
+        val hasPortFilter = selectedPortProtos.isNotEmpty()
+        val isIsolating = isolateSelected && selectedNodeIds.size >= 2
+
+        var visibleContainers = snapshot.containers.filter { c ->
+            when {
+                isIsolating -> c.id in selectedNodeIds
+                filterMode == FilterMode.ACTIVE || filterMode == FilterMode.INTERNAL || filterMode == FilterMode.EXTERNAL || hasPortFilter -> c.id in activeContainerIds
+                else -> true
             }
         }
-        val visibleContainerIds = visibleContainers.mapTo(hashSetOf()) { it.id }
+        var visibleContainerIds = visibleContainers.mapTo(hashSetOf()) { it.id }
 
-        val visibleExternals = if (filterMode == FilterMode.INTERNAL) {
+        var visibleExternals = if (filterMode == FilterMode.INTERNAL) {
             emptyList()
         } else {
             snapshot.externalNodes.filter { ext ->
+                if (isIsolating && ext.id !in selectedNodeIds) return@filter false
                 val hasRetainedEdge = edges.any { it.isExternal && it.target == ext.id && it.source in visibleContainerIds }
-                if (filterMode == FilterMode.ACTIVE || filterMode == FilterMode.EXTERNAL || selectedPortProtos.isNotEmpty()) {
-                    hasRetainedEdge
+                if (isIsolating || filterMode == FilterMode.ACTIVE || filterMode == FilterMode.EXTERNAL || hasPortFilter) {
+                    hasRetainedEdge || (isIsolating && ext.id in selectedNodeIds)
                 } else {
                     ext.isActive || hasRetainedEdge
                 }
             }
         }
-        val visibleExtIds = visibleExternals.mapTo(hashSetOf()) { it.id }
+        var visibleExtIds = visibleExternals.mapTo(hashSetOf()) { it.id }
 
         edges = edges.filter { e ->
             e.source in visibleContainerIds && (if (e.isExternal) e.target in visibleExtIds else e.target in visibleContainerIds)
         }
 
         // 3. Multi-select edge isolation
-        if (isolateSelected && selectedNodeIds.size >= 2) {
+        if (isIsolating) {
             edges = edges.filter { it.source in selectedNodeIds && it.target in selectedNodeIds }
         }
 
-        // 4. Search highlight matches
+        // 4. Search filtering (truly filters matching nodes and their relevant links)
         val searchMatchedIds = if (query.isEmpty()) {
             emptySet()
         } else {
-            buildSet {
+            val matchedContainerIds = buildSet {
                 for (c in visibleContainers) {
                     val ips = c.networks.joinToString(" ") { it.ipAddress }
                     if (
@@ -184,11 +189,41 @@ object TopologyFilterEngine {
                         add(c.id)
                     }
                 }
+            }
+            val matchedExternalIds = buildSet {
                 for (ext in visibleExternals) {
                     if (ext.ip.lowercase().contains(query) || ext.hostname.orEmpty().lowercase().contains(query)) {
                         add(ext.id)
                     }
                 }
+            }
+
+            val keptContainerIds = if (matchedContainerIds.isNotEmpty() || matchedExternalIds.isEmpty()) {
+                matchedContainerIds
+            } else {
+                edges.filter { it.isExternal && it.target in matchedExternalIds }
+                    .mapTo(hashSetOf()) { it.source }
+            }
+
+            val keptExternalIds = buildSet {
+                addAll(matchedExternalIds)
+                for (e in edges) {
+                    if (e.isExternal && e.source in keptContainerIds) {
+                        add(e.target)
+                    }
+                }
+            }
+
+            visibleContainers = visibleContainers.filter { it.id in keptContainerIds }
+            visibleContainerIds = keptContainerIds.toHashSet()
+            visibleExternals = visibleExternals.filter { it.id in keptExternalIds }
+            visibleExtIds = keptExternalIds.toHashSet()
+            edges = edges.filter { e ->
+                e.source in visibleContainerIds && (if (e.isExternal) e.target in visibleExtIds else e.target in visibleContainerIds)
+            }
+
+            (matchedContainerIds + matchedExternalIds).filterTo(hashSetOf()) {
+                it in visibleContainerIds || it in visibleExtIds
             }
         }
 

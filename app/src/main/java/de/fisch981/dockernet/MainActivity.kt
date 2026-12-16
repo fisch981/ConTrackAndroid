@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Pause
@@ -132,8 +133,8 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.Layers, contentDescription = null) },
-                    label = { Text("Stacks", fontSize = 11.sp) },
+                    icon = { Icon(Icons.Default.Dns, contentDescription = null) },
+                    label = { Text("Container", fontSize = 11.sp) },
                     colors = navColors,
                 )
                 NavigationBarItem(
@@ -174,6 +175,7 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                 )
                 1 -> GraphScreen(
                     state = state,
+                    onGroupByChange = vm::setGroupBy,
                     onToggleMultiSelect = vm::toggleMultiSelectMode,
                     onToggleNodeSelect = vm::toggleNodeSelection,
                     onToggleIsolate = vm::toggleIsolateSelected,

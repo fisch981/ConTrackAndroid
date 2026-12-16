@@ -6,18 +6,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.LabelOff
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
@@ -56,11 +63,17 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.fisch981.dockernet.data.ConnectionEdge
+import de.fisch981.dockernet.data.ContainerNode
+import de.fisch981.dockernet.data.GroupByMode
 import de.fisch981.dockernet.data.WellKnownPorts
 import de.fisch981.dockernet.ui.InspectorTarget
+import de.fisch981.dockernet.ui.TopologyFilterEngine
 import de.fisch981.dockernet.ui.TopologyUiState
 import de.fisch981.dockernet.ui.theme.DockerNetColors
 import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 private data class PositionedBox(
     val id: String,
@@ -83,6 +96,23 @@ private data class GraphLayout(
     val boxes: Map<String, PositionedBox>,
     val bounds: Rect,
     val nodeWidthPx: Float,
+    val maxContainerRightPx: Float,
+    val extLeftPx: Float,
+)
+
+private enum class HandleSide { LEFT, RIGHT, TOP, BOTTOM }
+
+private data class EdgeSpec(
+    val index: Int,
+    val edge: ConnectionEdge,
+    val srcRect: Rect,
+    val dstRect: Rect,
+    val srcSide: HandleSide,
+    val dstSide: HandleSide,
+    val color: Color,
+    val isHighlighted: Boolean,
+    val isDimmed: Boolean,
+    val label: String,
 )
 
 private data class RoutedEdge(
@@ -97,9 +127,189 @@ private data class RoutedEdge(
     val label: String,
 )
 
+private data class LayerAssignment(
+    val layers: Map<String, Int>,
+    val isolated: Set<String>,
+)
+
+private fun assignTopologicalLayers(
+    nodeIds: List<String>,
+    edges: List<ConnectionEdge>,
+): LayerAssignment {
+    val idSet = nodeIds.toHashSet()
+    val outMap = nodeIds.associateWith { linkedSetOf<String>() }
+    val inMap = nodeIds.associateWith { linkedSetOf<String>() }
+
+    for (e in edges) {
+        if (e.isExternal || e.source == e.target) continue
+        if (e.source !in idSet || e.target !in idSet) continue
+        outMap[e.source]?.add(e.target)
+        inMap[e.target]?.add(e.source)
+    }
+
+    val isolated = linkedSetOf<String>()
+    val connected = mutableListOf<String>()
+    for (id in nodeIds) {
+        if (outMap[id].isNullOrEmpty() && inMap[id].isNullOrEmpty()) {
+            isolated.add(id)
+        } else {
+            connected.add(id)
+        }
+    }
+
+    val layers = linkedMapOf<String, Int>()
+    val remaining = connected.toMutableSet()
+    val resolvedIn = connected.associateWith { inMap[it]?.size ?: 0 }.toMutableMap()
+
+    var safety = connected.size + 2
+    while (remaining.isNotEmpty() && safety-- > 0) {
+        var roots = remaining.filter { (resolvedIn[it] ?: 0) <= 0 }
+        if (roots.isEmpty()) {
+            val best = remaining.sortedWith(
+                compareByDescending<String> { (outMap[it]?.size ?: 0) - (resolvedIn[it] ?: 0) }
+                    .thenBy { it }
+            ).first()
+            roots = listOf(best)
+        }
+
+        for (r in roots) {
+            remaining.remove(r)
+            var maxParentLayer = -1
+            for (p in inMap[r].orEmpty()) {
+                val pl = layers[p]
+                if (pl != null && pl > maxParentLayer) {
+                    maxParentLayer = pl
+                }
+            }
+            layers[r] = maxParentLayer + 1
+            for (child in outMap[r].orEmpty()) {
+                if (child in remaining) {
+                    resolvedIn[child] = (resolvedIn[child] ?: 1) - 1
+                }
+            }
+        }
+    }
+
+    return LayerAssignment(layers = layers, isolated = isolated)
+}
+
+private fun orderLayersByBarycenter(
+    nodeIds: List<String>,
+    layers: Map<String, Int>,
+    edges: List<ConnectionEdge>,
+): List<MutableList<String>> {
+    val maxLayer = layers.values.maxOrNull() ?: 0
+    val columns = List(maxLayer + 1) { mutableListOf<String>() }
+    for (id in nodeIds) {
+        val l = layers[id] ?: continue
+        columns[l].add(id)
+    }
+    columns.forEach { it.sort() }
+
+    val neighbors = nodeIds.associateWith { mutableListOf<String>() }
+    for (e in edges) {
+        if (e.isExternal) continue
+        if (e.source in layers && e.target in layers) {
+            neighbors[e.source]?.add(e.target)
+            neighbors[e.target]?.add(e.source)
+        }
+    }
+
+    val indexOf = mutableMapOf<String, Int>()
+    fun refreshIndices() {
+        indexOf.clear()
+        columns.forEach { col ->
+            col.forEachIndexed { idx, id -> indexOf[id] = idx }
+        }
+    }
+    refreshIndices()
+
+    for (sweep in 0 until 4) {
+        val forward = sweep % 2 == 0
+        val layerRange = if (forward) 1 until columns.size else (columns.size - 2) downTo 0
+        val step = if (forward) 1 else -1
+
+        for (l in layerRange) {
+            val adjLayer = l - step
+            val col = columns[l]
+            if (col.size <= 1) continue
+
+            col.sortWith { a, b ->
+                fun avg(id: String): Float {
+                    val adj = neighbors[id].orEmpty().filter { layers[it] == adjLayer }
+                    if (adj.isEmpty()) return (indexOf[id] ?: 0).toFloat()
+                    return adj.sumOf { indexOf[it] ?: 0 }.toFloat() / adj.size
+                }
+                val diff = avg(a) - avg(b)
+                if (abs(diff) > 0.001f) diff.compareTo(0f) else a.compareTo(b)
+            }
+            refreshIndices()
+        }
+    }
+
+    return columns
+}
+
+private fun buildRoundedOrthogonalPath(
+    points: List<Offset>,
+    cornerRadius: Float,
+): Pair<Path, Offset> {
+    val path = Path()
+    if (points.isEmpty()) return path to Offset.Zero
+    if (points.size == 1) {
+        path.moveTo(points[0].x, points[0].y)
+        return path to points[0]
+    }
+
+    path.moveTo(points[0].x, points[0].y)
+    for (i in 1 until points.size - 1) {
+        val prev = points[i - 1]
+        val curr = points[i]
+        val next = points[i + 1]
+
+        val d1 = hypot(curr.x - prev.x, curr.y - prev.y)
+        val d2 = hypot(next.x - curr.x, next.y - curr.y)
+        val r = min(cornerRadius, min(d1, d2) / 2f)
+
+        if (r > 0.5f && d1 > 0.5f && d2 > 0.5f) {
+            val pBefore = Offset(
+                curr.x - (curr.x - prev.x) / d1 * r,
+                curr.y - (curr.y - prev.y) / d1 * r,
+            )
+            val pAfter = Offset(
+                curr.x + (next.x - curr.x) / d2 * r,
+                curr.y + (next.y - curr.y) / d2 * r,
+            )
+            path.lineTo(pBefore.x, pBefore.y)
+            path.quadraticBezierTo(curr.x, curr.y, pAfter.x, pAfter.y)
+        } else {
+            path.lineTo(curr.x, curr.y)
+        }
+    }
+    path.lineTo(points.last().x, points.last().y)
+
+    // Midpoint on the central segment for crisp label placement
+    val midPoint = when {
+        points.size >= 4 -> Offset(
+            (points[1].x + points[2].x) / 2f,
+            (points[1].y + points[2].y) / 2f,
+        )
+        points.size == 3 -> Offset(
+            (points[0].x + points[2].x) / 2f,
+            (points[0].y + points[2].y) / 2f,
+        )
+        else -> Offset(
+            (points[0].x + points[1].x) / 2f,
+            (points[0].y + points[1].y) / 2f,
+        )
+    }
+    return path to midPoint
+}
+
 @Composable
 fun GraphScreen(
     state: TopologyUiState,
+    onGroupByChange: (GroupByMode) -> Unit,
     onToggleMultiSelect: () -> Unit,
     onToggleNodeSelect: (String) -> Unit,
     onToggleIsolate: () -> Unit,
@@ -113,72 +323,257 @@ fun GraphScreen(
     var scale by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var hasAutoFitted by remember { mutableStateOf(false) }
     var showAllLabels by remember { mutableStateOf(false) }
+    var focusedNodeId by remember { mutableStateOf<String?>(null) }
 
-    val layout = remember(state.filtered, density) {
+    val layout = remember(state.filtered, state.groupBy, density) {
         with(density) {
             val groups = mutableListOf<PositionedGroup>()
             val boxes = mutableMapOf<String, PositionedBox>()
 
-            val nodeW = 196.dp.toPx()
-            val nodeH = (66f * fontScale).dp.toPx()
+            val nodeW = 192.dp.toPx()
+            val nodeH = (64f * fontScale).dp.toPx()
             val extW = 186.dp.toPx()
             val extH = (56f * fontScale).dp.toPx()
-            val padX = 14.dp.toPx()
+            val colGap = 64.dp.toPx()
+            val rowGap = 18.dp.toPx()
+            val padX = 16.dp.toPx()
             val padTop = (34f * fontScale).dp.toPx()
-            val padBottom = 14.dp.toPx()
-            val colGap = 24.dp.toPx()
-            val rowGap = 14.dp.toPx()
-            val groupGap = 22.dp.toPx()
-            val corridorW = 140.dp.toPx()
-            val extGap = 12.dp.toPx()
+            val padBottom = 16.dp.toPx()
+            val groupGapX = 96.dp.toPx()
+            val groupGapY = 24.dp.toPx()
+            val corridorW = 130.dp.toPx()
+            val extGap = 14.dp.toPx()
             val startX = 16.dp.toPx()
             val startY = 20.dp.toPx()
 
-            var cursorY = startY
+            val visibleContainers = state.filtered.containers
+            val containerById = visibleContainers.associateBy { it.id }
+            val allEdges = state.filtered.edges
             var maxRight = startX + nodeW
 
-            state.filtered.groups.forEach { (groupName, members) ->
-                val cols = if (members.size <= 2) members.size.coerceAtLeast(1) else 2
-                val rows = (members.size + cols - 1) / cols
-                val gW = padX * 2f + cols * nodeW + (cols - 1).coerceAtLeast(0) * colGap
-                val gH = padTop + padBottom + rows * nodeH + (rows - 1).coerceAtLeast(0) * rowGap
-
-                groups.add(
-                    PositionedGroup(
-                        name = groupName,
-                        rect = Rect(startX, cursorY, startX + gW, cursorY + gH),
-                        count = members.size,
-                    )
+            fun makeContainerBox(c: ContainerNode, x: Float, y: Float): PositionedBox {
+                val ip = c.networks.firstOrNull { it.networkName == c.primaryNetwork }?.ipAddress
+                    ?: c.networks.firstOrNull()?.ipAddress
+                    ?: "host"
+                return PositionedBox(
+                    id = c.id,
+                    rect = Rect(x, y, x + nodeW, y + nodeH),
+                    title = c.name,
+                    subtitle = "$ip • ${"%.1f".format(c.stats.cpuPercent)}%",
+                    isExternal = false,
+                    isActive = c.state.equals("running", ignoreCase = true),
+                    isPrivate = false,
                 )
-                maxRight = maxOf(maxRight, startX + gW)
-
-                members.forEachIndexed { idx, c ->
-                    val col = idx % cols
-                    val row = idx / cols
-                    val x = startX + padX + col * (nodeW + colGap)
-                    val y = cursorY + padTop + row * (nodeH + rowGap)
-                    val ip = c.networks.firstOrNull { it.networkName == c.primaryNetwork }?.ipAddress
-                        ?: c.networks.firstOrNull()?.ipAddress
-                        ?: "host"
-                    boxes[c.id] = PositionedBox(
-                        id = c.id,
-                        rect = Rect(x, y, x + nodeW, y + nodeH),
-                        title = c.name,
-                        subtitle = "$ip • ${"%.1f".format(c.stats.cpuPercent)}%",
-                        isExternal = false,
-                        isActive = c.state.equals("running", ignoreCase = true),
-                        isPrivate = false,
-                    )
-                }
-                cursorY += gH + groupGap
             }
 
-            // Barycenter sort external nodes by average Y of connected source containers
+            if (state.groupBy == GroupByMode.FLAT) {
+                val allIds = visibleContainers.map { it.id }
+                val (layers, isolated) = assignTopologicalLayers(allIds, allEdges)
+                val columns = orderLayersByBarycenter(allIds, layers, allEdges)
+
+                var maxColHeight = startY
+                if (columns.any { it.isNotEmpty() }) {
+                    columns.forEachIndexed { colIdx, col ->
+                        val x = startX + colIdx * (nodeW + colGap)
+                        maxRight = maxOf(maxRight, x + nodeW)
+                        col.forEachIndexed { rowIdx, cid ->
+                            val c = containerById[cid] ?: return@forEachIndexed
+                            val y = startY + rowIdx * (nodeH + rowGap)
+                            boxes[cid] = makeContainerBox(c, x, y)
+                            maxColHeight = maxOf(maxColHeight, y + nodeH)
+                        }
+                    }
+                }
+
+                val isoList = isolated.sortedBy { containerById[it]?.name ?: it }
+                val isoCols = max(1, min(3, columns.count { it.isNotEmpty() }.coerceAtLeast(2)))
+                val isoBaseY = if (maxColHeight > startY) maxColHeight + rowGap else startY
+                isoList.forEachIndexed { idx, cid ->
+                    val c = containerById[cid] ?: return@forEachIndexed
+                    val col = idx % isoCols
+                    val row = idx / isoCols
+                    val x = startX + col * (nodeW + colGap)
+                    val y = isoBaseY + row * (nodeH + rowGap)
+                    maxRight = maxOf(maxRight, x + nodeW)
+                    boxes[cid] = makeContainerBox(c, x, y)
+                }
+            } else {
+                val grouped = state.filtered.groups
+                val groupNames = grouped.keys.toList()
+                val groupLocalOffsets = mutableMapOf<String, Map<String, Offset>>()
+                val groupSizes = mutableMapOf<String, Pair<Float, Float>>()
+
+                for ((gName, members) in grouped) {
+                    val memberIds = members.map { it.id }
+                    val memberSet = memberIds.toHashSet()
+                    val internalEdges = allEdges.filter {
+                        !it.isExternal && it.source in memberSet && it.target in memberSet
+                    }
+                    val (layers, isolated) = assignTopologicalLayers(memberIds, internalEdges)
+                    val columns = orderLayersByBarycenter(memberIds, layers, internalEdges)
+
+                    val localMap = mutableMapOf<String, Offset>()
+                    val nonEmptyCols = columns.filter { it.isNotEmpty() }
+                    val colCount = nonEmptyCols.size
+                    var maxActiveY = padTop
+
+                    nonEmptyCols.forEachIndexed { colIdx, col ->
+                        col.forEachIndexed { rowIdx, cid ->
+                            val x = padX + colIdx * (nodeW + colGap)
+                            val y = padTop + rowIdx * (nodeH + rowGap)
+                            localMap[cid] = Offset(x, y)
+                            maxActiveY = maxOf(maxActiveY, y + nodeH)
+                        }
+                    }
+
+                    val rightwardOut = memberIds.associateWith { 0 }.toMutableMap()
+                    val leftwardIn = memberIds.associateWith { 0 }.toMutableMap()
+                    for (e in allEdges) {
+                        if (e.source in memberSet && (e.isExternal || e.target !in memberSet)) {
+                            rightwardOut[e.source] = (rightwardOut[e.source] ?: 0) + 1
+                        }
+                        if (!e.isExternal && e.target in memberSet && e.source !in memberSet) {
+                            leftwardIn[e.target] = (leftwardIn[e.target] ?: 0) + 1
+                        }
+                    }
+
+                    val isoList = isolated.sortedWith(
+                        compareBy<String> { if ((rightwardOut[it] ?: 0) > 0) 1 else 0 }
+                            .thenBy { rightwardOut[it] ?: 0 }
+                            .thenByDescending { leftwardIn[it] ?: 0 }
+                            .thenBy { containerById[it]?.name ?: it }
+                    )
+
+                    val isoCols = max(colCount, if (isoList.size <= 2) isoList.size else 2)
+                    val isoStartY = if (colCount > 0) maxActiveY + rowGap else padTop
+                    var maxBottomY = maxActiveY
+
+                    isoList.forEachIndexed { idx, cid ->
+                        val col = idx % max(1, isoCols)
+                        val row = idx / max(1, isoCols)
+                        val x = padX + col * (nodeW + colGap)
+                        val y = isoStartY + row * (nodeH + rowGap)
+                        localMap[cid] = Offset(x, y)
+                        maxBottomY = maxOf(maxBottomY, y + nodeH)
+                    }
+
+                    val totalCols = max(1, isoCols)
+                    val gW = padX * 2f + totalCols * nodeW + max(0, totalCols - 1) * colGap
+                    val gH = maxBottomY + padBottom
+
+                    groupLocalOffsets[gName] = localMap
+                    groupSizes[gName] = gW to gH
+                }
+
+                // Condensed group-level DAG for left-to-right group columns
+                val groupOut = groupNames.associateWith { linkedSetOf<String>() }
+                val groupIn = groupNames.associateWith { linkedSetOf<String>() }
+                for (e in allEdges) {
+                    if (e.isExternal) continue
+                    val srcC = containerById[e.source] ?: continue
+                    val dstC = containerById[e.target] ?: continue
+                    val gSrc = TopologyFilterEngine.getGroupKey(srcC, state.groupBy)
+                    val gDst = TopologyFilterEngine.getGroupKey(dstC, state.groupBy)
+                    if (gSrc != gDst) {
+                        groupOut[gSrc]?.add(gDst)
+                        groupIn[gDst]?.add(gSrc)
+                    }
+                }
+
+                val groupCol = linkedMapOf<String, Int>()
+                val remGroups = groupNames.toMutableSet()
+                val remIn = groupNames.associateWith { groupIn[it]?.size ?: 0 }.toMutableMap()
+                var gSafety = groupNames.size + 2
+                while (remGroups.isNotEmpty() && gSafety-- > 0) {
+                    var roots = remGroups.filter { (remIn[it] ?: 0) <= 0 }
+                    if (roots.isEmpty()) {
+                        roots = listOf(remGroups.maxBy { grouped[it]?.size ?: 0 })
+                    }
+                    for (r in roots) {
+                        remGroups.remove(r)
+                        var maxP = -1
+                        for (p in groupIn[r].orEmpty()) {
+                            val pl = groupCol[p]
+                            if (pl != null && pl > maxP) maxP = pl
+                        }
+                        groupCol[r] = maxP + 1
+                        for (child in groupOut[r].orEmpty()) {
+                            if (child in remGroups) {
+                                remIn[child] = (remIn[child] ?: 1) - 1
+                            }
+                        }
+                    }
+                }
+
+                val maxGroupCol = groupCol.values.maxOrNull() ?: 0
+                val groupCols = List(maxGroupCol + 1) { mutableListOf<String>() }
+                for (g in groupNames) {
+                    groupCols[groupCol[g] ?: 0].add(g)
+                }
+
+                val groupOrigins = mutableMapOf<String, Offset>()
+                var cursorX = startX
+                groupCols.forEachIndexed { colIdx, colGroups ->
+                    if (colIdx == 0) {
+                        colGroups.sortWith(
+                            compareByDescending<String> { grouped[it]?.size ?: 0 }
+                                .thenBy { it }
+                        )
+                    } else {
+                        colGroups.sortWith { a, b ->
+                            fun callerAvgY(gName: String): Float {
+                                val ys = mutableListOf<Float>()
+                                for (e in allEdges) {
+                                    if (e.isExternal) continue
+                                    val srcC = containerById[e.source] ?: continue
+                                    val dstC = containerById[e.target] ?: continue
+                                    if (TopologyFilterEngine.getGroupKey(dstC, state.groupBy) == gName) {
+                                        val gSrc = TopologyFilterEngine.getGroupKey(srcC, state.groupBy)
+                                        val gPos = groupOrigins[gSrc]
+                                        val cPos = groupLocalOffsets[gSrc]?.get(srcC.id)
+                                        if (gPos != null && cPos != null) {
+                                            ys.add(gPos.y + cPos.y)
+                                        }
+                                    }
+                                }
+                                return if (ys.isEmpty()) Float.MAX_VALUE else ys.average().toFloat()
+                            }
+                            val diff = callerAvgY(a) - callerAvgY(b)
+                            if (abs(diff) > 0.01f) diff.compareTo(0f) else a.compareTo(b)
+                        }
+                    }
+
+                    var cursorY = startY
+                    var colMaxWidth = 0f
+                    for (gName in colGroups) {
+                        val (gW, gH) = groupSizes[gName] ?: (320f to 200f)
+                        val origin = Offset(cursorX, cursorY)
+                        groupOrigins[gName] = origin
+                        groups.add(
+                            PositionedGroup(
+                                name = gName,
+                                rect = Rect(origin.x, origin.y, origin.x + gW, origin.y + gH),
+                                count = grouped[gName]?.size ?: 0,
+                            )
+                        )
+                        for ((cid, local) in groupLocalOffsets[gName].orEmpty()) {
+                            val c = containerById[cid] ?: continue
+                            boxes[cid] = makeContainerBox(c, origin.x + local.x, origin.y + local.y)
+                        }
+                        cursorY += gH + groupGapY
+                        colMaxWidth = maxOf(colMaxWidth, gW)
+                    }
+
+                    maxRight = maxOf(maxRight, cursorX + colMaxWidth)
+                    cursorX += colMaxWidth + groupGapX
+                }
+            }
+
+            // Barycenter sort external nodes by caller Y
             val sortedExternals = state.filtered.externals.sortedWith(
                 compareBy<de.fisch981.dockernet.data.ExternalNode> { ext ->
-                    val connectedYs = state.filtered.edges
+                    val connectedYs = allEdges
                         .filter { it.isExternal && it.target == ext.id }
                         .mapNotNull { boxes[it.source]?.rect?.center?.y }
                     if (connectedYs.isEmpty()) Float.MAX_VALUE else connectedYs.average().toFloat()
@@ -241,7 +636,15 @@ fun GraphScreen(
                 boxes = boxes,
                 bounds = bounds,
                 nodeWidthPx = nodeW,
+                maxContainerRightPx = maxRight,
+                extLeftPx = extX,
             )
+        }
+    }
+
+    LaunchedEffect(layout.boxes) {
+        if (focusedNodeId != null && focusedNodeId !in layout.boxes) {
+            focusedNodeId = null
         }
     }
 
@@ -250,7 +653,7 @@ fun GraphScreen(
         if (canvasSize.width <= 0 || canvasSize.height <= 0 || bounds.isEmpty) return
         val padPx = with(density) { 16.dp.toPx() }
         val availW = (canvasSize.width - padPx * 2f).coerceAtLeast(1f)
-        val newScale = (availW / bounds.width.coerceAtLeast(1f)).coerceIn(0.32f, 1.15f)
+        val newScale = (availW / bounds.width.coerceAtLeast(1f)).coerceIn(0.28f, 1.15f)
         val scaledW = bounds.width * newScale
         val offsetX = (canvasSize.width - scaledW) / 2f - bounds.left * newScale
         val offsetY = padPx - bounds.top * newScale
@@ -258,101 +661,132 @@ fun GraphScreen(
         pan = Offset(offsetX, offsetY)
     }
 
-    LaunchedEffect(canvasSize, layout.bounds) {
-        if (!hasAutoFitted && canvasSize.width > 0 && !layout.bounds.isEmpty) {
+    LaunchedEffect(canvasSize, state.groupBy, layout.bounds) {
+        if (canvasSize.width > 0 && !layout.bounds.isEmpty) {
             fitToScreen()
-            hasAutoFitted = true
         }
     }
 
-    val highlightedNodeIds = remember(state.selectedNodeIds, state.filtered.searchMatchedIds, state.inspectorTarget) {
+    val highlightedNodeIds = remember(
+        state.selectedNodeIds,
+        state.filtered.searchMatchedIds,
+        focusedNodeId,
+    ) {
         buildSet {
             addAll(state.selectedNodeIds)
             addAll(state.filtered.searchMatchedIds)
-            when (val target = state.inspectorTarget) {
-                is InspectorTarget.Container -> add(target.node.id)
-                is InspectorTarget.External -> add(target.node.id)
-                else -> {}
-            }
+            focusedNodeId?.let { add(it) }
         }
     }
 
     val hasSearch = state.searchQuery.isNotBlank()
     val isIsolating = state.isolateSelected && state.selectedNodeIds.size >= 2
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(DockerNetColors.CanvasBg),
     ) {
-        Canvas(
+        // Mode Switcher Bar (Stacks, Netze, Images, Flach)
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(Unit) {
-                    detectTransformGestures { centroid, panChange, zoomChange, _ ->
-                        val newScale = (scale * zoomChange).coerceIn(0.22f, 2.5f)
-                        val ratio = newScale / scale
-                        pan = centroid - (centroid - pan) * ratio + panChange
-                        scale = newScale
-                    }
-                }
-                .pointerInput(layout, state.multiSelectMode) {
-                    detectTapGestures { tapOffset ->
-                        val world = Offset((tapOffset.x - pan.x) / scale, (tapOffset.y - pan.y) / scale)
-                        val hitBox = layout.boxes.values.firstOrNull { it.rect.contains(world) }
-                        if (hitBox != null) {
-                            if (state.multiSelectMode) {
-                                onToggleNodeSelect(hitBox.id)
-                            } else {
-                                val container = state.filtered.containers.firstOrNull { it.id == hitBox.id }
-                                if (container != null) {
-                                    onInspect(InspectorTarget.Container(container))
-                                } else {
-                                    val ext = state.filtered.externals.firstOrNull { it.id == hitBox.id }
-                                    if (ext != null) onInspect(InspectorTarget.External(ext))
-                                }
-                            }
+                .fillMaxWidth()
+                .background(DockerNetColors.Surface)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GroupByMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = state.groupBy == mode,
+                    onClick = { onGroupByChange(mode) },
+                    label = { Text(mode.label, fontSize = 12.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = DockerNetColors.CyanInternal.copy(alpha = 0.2f),
+                        selectedLabelColor = DockerNetColors.CyanInternal,
+                    ),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(DockerNetColors.CanvasBg),
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { canvasSize = it }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                            val newScale = (scale * zoomChange).coerceIn(0.22f, 2.5f)
+                            val ratio = newScale / scale
+                            pan = centroid - (centroid - pan) * ratio + panChange
+                            scale = newScale
                         }
                     }
-                },
-        ) {
-            val groupCorner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
-            val cardCorner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-            val groupHeaderPadX = 14.dp.toPx()
-            val groupHeaderPadY = 10.dp.toPx()
-            val dotRadius = 3.5.dp.toPx()
-            val endpointRadius = 2.5.dp.toPx()
-            val cardDotX = 12.dp.toPx()
-            val cardTitleX = 22.dp.toPx()
-            val cardSubtitleX = 12.dp.toPx()
-            val cardTitlePadRight = 10.dp.toPx()
-            val cardSubPadRight = 10.dp.toPx()
-            val containerDotY = (19f * fontScale).dp.toPx()
-            val containerTitleY = (10f * fontScale).dp.toPx()
-            val containerSubY = (36f * fontScale).dp.toPx()
-            val extDotY = (17f * fontScale).dp.toPx()
-            val extTitleY = (8f * fontScale).dp.toPx()
-            val extSubY = (30f * fontScale).dp.toPx()
-            val normalStrokePx = 1.1.dp.toPx()
-            val highlightStrokePx = 2.2.dp.toPx()
-            val borderStrokePx = 1.dp.toPx()
-            val highlightBorderPx = 2.dp.toPx()
-            val dashActive = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()), 0f)
-            val dashHist = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()), 0f)
-            val labelPadX = 5.dp.toPx()
-            val labelPadY = 2.dp.toPx()
-            val labelMarginPx = 4.dp.toPx()
-            val labelBorderPx = 1.dp.toPx()
-            val labelCorner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-            val maxLabelWidthPx = 140.dp.toPx().toInt()
-            val bowOffsetBase = 36.dp.toPx()
+                    .pointerInput(layout, state.multiSelectMode) {
+                        detectTapGestures { tapOffset ->
+                            val world = Offset((tapOffset.x - pan.x) / scale, (tapOffset.y - pan.y) / scale)
+                            val hitBox = layout.boxes.values.firstOrNull { it.rect.contains(world) }
+                            if (hitBox != null) {
+                                if (state.multiSelectMode) {
+                                    onToggleNodeSelect(hitBox.id)
+                                } else {
+                                    focusedNodeId = if (focusedNodeId == hitBox.id) null else hitBox.id
+                                }
+                            } else {
+                                focusedNodeId = null
+                            }
+                        }
+                    },
+            ) {
+                val groupCorner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                val cardCorner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                val groupHeaderPadX = 14.dp.toPx()
+                val groupHeaderPadY = 10.dp.toPx()
+                val dotRadius = 3.5.dp.toPx()
+                val endpointRadius = 2.5.dp.toPx()
+                val cardDotX = 12.dp.toPx()
+                val cardTitleX = 22.dp.toPx()
+                val cardSubtitleX = 12.dp.toPx()
+                val cardTitlePadRight = 10.dp.toPx()
+                val cardSubPadRight = 10.dp.toPx()
+                val containerDotY = (19f * fontScale).dp.toPx()
+                val containerTitleY = (10f * fontScale).dp.toPx()
+                val containerSubY = (36f * fontScale).dp.toPx()
+                val extDotY = (17f * fontScale).dp.toPx()
+                val extTitleY = (8f * fontScale).dp.toPx()
+                val extSubY = (30f * fontScale).dp.toPx()
+                val normalStrokePx = 1.2.dp.toPx()
+                val highlightStrokePx = 2.3.dp.toPx()
+                val borderStrokePx = 1.dp.toPx()
+                val highlightBorderPx = 2.dp.toPx()
+                val dashActive = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()), 0f)
+                val dashHist = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()), 0f)
+                val labelPadX = 5.dp.toPx()
+                val labelPadY = 2.dp.toPx()
+                val labelMarginPx = 4.dp.toPx()
+                val labelBorderPx = 1.dp.toPx()
+                val labelCorner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                val maxLabelWidthPx = 140.dp.toPx().toInt()
+                val cornerRadiusPx = 10.dp.toPx()
+                val portStepPx = 5.dp.toPx()
+                val alignThresholdPx = 40.dp.toPx()
+                val trackPadYPx = 8.dp.toPx()
+                val topDetourBasePx = 20.dp.toPx()
+                val topDetourStepPx = 12.dp.toPx()
+                val corridorMarginPx = 14.dp.toPx()
 
-            val hasHighlight = highlightedNodeIds.isNotEmpty()
-            val routedEdges = buildList {
-                state.filtered.edges.forEachIndexed { idx, edge ->
-                    val src = layout.boxes[edge.source]?.rect ?: return@forEachIndexed
-                    val dst = layout.boxes[edge.target]?.rect ?: return@forEachIndexed
+                val hasHighlight = highlightedNodeIds.isNotEmpty()
+
+                // 1. Determine smart handle sides per edge
+                val edgeSpecs = state.filtered.edges.mapIndexedNotNull { idx, edge ->
+                    val srcRect = layout.boxes[edge.source]?.rect ?: return@mapIndexedNotNull null
+                    val dstRect = layout.boxes[edge.target]?.rect ?: return@mapIndexedNotNull null
 
                     val edgeColor = when {
                         edge.isActive && edge.isExternal -> DockerNetColors.PinkExternal
@@ -365,363 +799,501 @@ fun GraphScreen(
                     val isHighlighted = hasHighlight && incident
                     val isDimmed = hasHighlight && !incident
 
-                    val start: Offset
-                    val end: Offset
-                    val c1: Offset
-                    val c2: Offset
-
-                    if (edge.isExternal) {
-                        start = Offset(src.right, src.center.y)
-                        end = Offset(dst.left, dst.center.y)
-                        val dx = abs(end.x - start.x) * 0.45f
-                        c1 = Offset(start.x + dx, start.y)
-                        c2 = Offset(end.x - dx, end.y)
-                    } else {
-                        when {
-                            dst.left >= src.right -> {
-                                start = Offset(src.right, src.center.y)
-                                end = Offset(dst.left, dst.center.y)
-                                val dx = abs(end.x - start.x) * 0.45f
-                                c1 = Offset(start.x + dx, start.y)
-                                c2 = Offset(end.x - dx, end.y)
-                            }
-                            src.left >= dst.right -> {
-                                start = Offset(src.left, src.center.y)
-                                end = Offset(dst.right, dst.center.y)
-                                val dx = abs(start.x - end.x) * 0.45f
-                                c1 = Offset(start.x - dx, start.y)
-                                c2 = Offset(end.x + dx, end.y)
-                            }
-                            abs(src.center.x - dst.center.x) < layout.nodeWidthPx * 0.6f -> {
-                                val goDown = dst.center.y >= src.center.y
-                                start = Offset(src.center.x, if (goDown) src.bottom else src.top)
-                                end = Offset(dst.center.x, if (goDown) dst.top else dst.bottom)
-                                val dy = abs(end.y - start.y) * 0.45f
-                                c1 = Offset(start.x, start.y + if (goDown) dy else -dy)
-                                c2 = Offset(end.x, end.y + if (goDown) -dy else dy)
-                            }
-                            else -> {
-                                val useRight = src.center.x >= dst.center.x
-                                val bow = bowOffsetBase + (idx % 3) * 12.dp.toPx()
-                                if (useRight) {
-                                    start = Offset(src.right, src.center.y)
-                                    end = Offset(dst.right, dst.center.y)
-                                    c1 = Offset(start.x + bow, start.y)
-                                    c2 = Offset(end.x + bow, end.y)
-                                } else {
-                                    start = Offset(src.left, src.center.y)
-                                    end = Offset(dst.left, dst.center.y)
-                                    c1 = Offset(start.x - bow, start.y)
-                                    c2 = Offset(end.x - bow, end.y)
-                                }
-                            }
-                        }
+                    val dx = dstRect.center.x - srcRect.center.x
+                    val dy = dstRect.center.y - srcRect.center.y
+                    val (srcSide, dstSide) = when {
+                        edge.isExternal || dx > alignThresholdPx -> HandleSide.RIGHT to HandleSide.LEFT
+                        abs(dx) <= alignThresholdPx -> if (dy >= 0f) HandleSide.BOTTOM to HandleSide.TOP else HandleSide.TOP to HandleSide.BOTTOM
+                        else -> HandleSide.TOP to HandleSide.TOP
                     }
 
-                    val path = Path().apply {
-                        moveTo(start.x, start.y)
-                        cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
-                    }
-                    val mid = Offset(
-                        x = 0.125f * start.x + 0.375f * c1.x + 0.375f * c2.x + 0.125f * end.x,
-                        y = 0.125f * start.y + 0.375f * c1.y + 0.375f * c2.y + 0.125f * end.y,
-                    )
                     val svc = WellKnownPorts.getServiceName(edge.protocol, edge.targetPort)
                     val label = "${edge.protocol.uppercase()} :${edge.targetPort}" + (if (svc != null) " $svc" else "")
 
-                    add(
-                        RoutedEdge(
-                            edge = edge,
-                            path = path,
-                            start = start,
-                            end = end,
-                            mid = mid,
-                            color = edgeColor,
-                            isHighlighted = isHighlighted,
-                            isDimmed = isDimmed,
-                            label = label,
+                    EdgeSpec(
+                        index = idx,
+                        edge = edge,
+                        srcRect = srcRect,
+                        dstRect = dstRect,
+                        srcSide = srcSide,
+                        dstSide = dstSide,
+                        color = edgeColor,
+                        isHighlighted = isHighlighted,
+                        isDimmed = isDimmed,
+                        label = label,
+                    )
+                }
+
+                // 2. Port staggering along each node side
+                val outSlots = mutableMapOf<Pair<String, HandleSide>, MutableList<Int>>()
+                val inSlots = mutableMapOf<Pair<String, HandleSide>, MutableList<Int>>()
+                edgeSpecs.forEach { spec ->
+                    outSlots.getOrPut(spec.edge.source to spec.srcSide) { mutableListOf() }.add(spec.index)
+                    inSlots.getOrPut(spec.edge.target to spec.dstSide) { mutableListOf() }.add(spec.index)
+                }
+                // Sort slots by target/source opposite coordinate to minimize crossing near ports
+                val specByIndex = edgeSpecs.associateBy { it.index }
+                outSlots.values.forEach { list ->
+                    list.sortBy { specByIndex[it]?.dstRect?.center?.y ?: 0f }
+                }
+                inSlots.values.forEach { list ->
+                    list.sortBy { specByIndex[it]?.srcRect?.center?.y ?: 0f }
+                }
+
+                fun anchorPoint(rect: Rect, side: HandleSide, slotIdx: Int, totalSlots: Int): Offset {
+                    val centered = (slotIdx - (totalSlots - 1) / 2f) * portStepPx
+                    return when (side) {
+                        HandleSide.RIGHT -> Offset(rect.right, (rect.center.y + centered).coerceIn(rect.top + 8f, rect.bottom - 8f))
+                        HandleSide.LEFT -> Offset(rect.left, (rect.center.y + centered).coerceIn(rect.top + 8f, rect.bottom - 8f))
+                        HandleSide.BOTTOM -> Offset((rect.center.x + centered).coerceIn(rect.left + 12f, rect.right - 12f), rect.bottom)
+                        HandleSide.TOP -> Offset((rect.center.x + centered).coerceIn(rect.left + 12f, rect.right - 12f), rect.top)
+                    }
+                }
+
+                val endpoints = edgeSpecs.associate { spec ->
+                    val oList = outSlots[spec.edge.source to spec.srcSide].orEmpty()
+                    val iList = inSlots[spec.edge.target to spec.dstSide].orEmpty()
+                    val start = anchorPoint(spec.srcRect, spec.srcSide, oList.indexOf(spec.index).coerceAtLeast(0), oList.size.coerceAtLeast(1))
+                    val end = anchorPoint(spec.dstRect, spec.dstSide, iList.indexOf(spec.index).coerceAtLeast(0), iList.size.coerceAtLeast(1))
+                    spec.index to (start to end)
+                }
+
+                // 3. Greedy Y-interval track packing for RIGHT->LEFT corridors
+                val trackXByEdgeIndex = mutableMapOf<Int, Float>()
+                val rightToLeftEdges = edgeSpecs.filter { it.srcSide == HandleSide.RIGHT && it.dstSide == HandleSide.LEFT }
+                val corridorGroups = rightToLeftEdges.groupBy { spec ->
+                    if (spec.edge.isExternal) "ext"
+                    else {
+                        val (s, e) = endpoints[spec.index]!!
+                        "int:${((s.x + e.x) / 2f / 80f).toInt()}"
+                    }
+                }
+
+                corridorGroups.forEach { (key, specsInCorridor) ->
+                    val sorted = specsInCorridor.sortedWith(
+                        compareBy<EdgeSpec> { spec ->
+                            val (s, e) = endpoints[spec.index]!!
+                            min(s.y, e.y)
+                        }.thenBy { spec ->
+                            val (s, e) = endpoints[spec.index]!!
+                            max(s.y, e.y)
+                        }
+                    )
+
+                    val trackEndYs = mutableListOf<Float>()
+                    val assignedTrack = mutableMapOf<Int, Int>()
+                    for (spec in sorted) {
+                        val (s, e) = endpoints[spec.index]!!
+                        val yMin = min(s.y, e.y)
+                        val yMax = max(s.y, e.y)
+                        var trackIdx = trackEndYs.indexOfFirst { endY -> endY + trackPadYPx <= yMin }
+                        if (trackIdx == -1) {
+                            trackIdx = trackEndYs.size
+                            trackEndYs.add(yMax)
+                        } else {
+                            trackEndYs[trackIdx] = yMax
+                        }
+                        assignedTrack[spec.index] = trackIdx
+                    }
+
+                    val numTracks = trackEndYs.size.coerceAtLeast(1)
+                    val corridorLeft = if (key == "ext") {
+                        layout.maxContainerRightPx + corridorMarginPx
+                    } else {
+                        specsInCorridor.maxOf { endpoints[it.index]!!.first.x } + corridorMarginPx
+                    }
+                    val corridorRight = if (key == "ext") {
+                        layout.extLeftPx - corridorMarginPx
+                    } else {
+                        specsInCorridor.minOf { endpoints[it.index]!!.second.x } - corridorMarginPx
+                    }
+
+                    for (spec in sorted) {
+                        val t = assignedTrack[spec.index] ?: 0
+                        val (s, e) = endpoints[spec.index]!!
+                        val midX = if (corridorRight > corridorLeft + 8f) {
+                            corridorLeft + (t + 1f) / (numTracks + 1f) * (corridorRight - corridorLeft)
+                        } else {
+                            (s.x + e.x) / 2f + (t - (numTracks - 1) / 2f) * 6.dp.toPx()
+                        }
+                        trackXByEdgeIndex[spec.index] = midX
+                    }
+                }
+
+                // 4. Build orthogonal smooth-step paths
+                var backwardCounter = 0
+                val routedEdges = edgeSpecs.map { spec ->
+                    val (start, end) = endpoints[spec.index]!!
+                    val points = when {
+                        spec.srcSide == HandleSide.RIGHT && spec.dstSide == HandleSide.LEFT -> {
+                            val midX = trackXByEdgeIndex[spec.index] ?: ((start.x + end.x) / 2f)
+                            listOf(start, Offset(midX, start.y), Offset(midX, end.y), end)
+                        }
+                        spec.srcSide == HandleSide.TOP && spec.dstSide == HandleSide.TOP -> {
+                            val detourY = min(start.y, end.y) - topDetourBasePx - (backwardCounter++ % 4) * topDetourStepPx
+                            listOf(start, Offset(start.x, detourY), Offset(end.x, detourY), end)
+                        }
+                        else -> {
+                            val midY = (start.y + end.y) / 2f
+                            listOf(start, Offset(start.x, midY), Offset(end.x, midY), end)
+                        }
+                    }
+
+                    val (path, mid) = buildRoundedOrthogonalPath(points, cornerRadiusPx)
+                    RoutedEdge(
+                        edge = spec.edge,
+                        path = path,
+                        start = start,
+                        end = end,
+                        mid = mid,
+                        color = spec.color,
+                        isHighlighted = spec.isHighlighted,
+                        isDimmed = spec.isDimmed,
+                        label = spec.label,
+                    )
+                }
+
+                withTransform({
+                    translate(pan.x, pan.y)
+                    scale(scale, scale, Offset.Zero)
+                }) {
+                    // Draw groups
+                    layout.groups.forEach { g ->
+                        drawRoundRect(
+                            color = DockerNetColors.Surface.copy(alpha = 0.65f),
+                            topLeft = g.rect.topLeft,
+                            size = g.rect.size,
+                            cornerRadius = groupCorner,
                         )
+                        drawRoundRect(
+                            color = DockerNetColors.Border,
+                            topLeft = g.rect.topLeft,
+                            size = g.rect.size,
+                            cornerRadius = groupCorner,
+                            style = Stroke(width = borderStrokePx),
+                        )
+                        drawSafeText(
+                            textMeasurer = textMeasurer,
+                            text = "${g.name} (${g.count})",
+                            topLeft = Offset(g.rect.left + groupHeaderPadX, g.rect.top + groupHeaderPadY),
+                            maxWidthPx = (g.rect.width - groupHeaderPadX * 2f).toInt(),
+                            style = TextStyle(
+                                color = DockerNetColors.CyanInternal,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        )
+                    }
+
+                    // Draw non-highlighted edges before nodes
+                    routedEdges.filter { !it.isHighlighted }.forEach { re ->
+                        val alpha = when {
+                            re.isDimmed -> 0.12f
+                            re.edge.isExternal && re.edge.isActive -> 0.48f
+                            re.edge.isExternal -> 0.28f
+                            re.edge.isActive -> 0.72f
+                            else -> 0.44f
+                        }
+                        val effect = if (re.edge.isActive) dashActive else dashHist
+                        drawPath(
+                            path = re.path,
+                            color = re.color.copy(alpha = alpha),
+                            style = Stroke(width = normalStrokePx, cap = StrokeCap.Round, pathEffect = effect),
+                        )
+                        drawCircle(color = re.color.copy(alpha = alpha), radius = endpointRadius, center = re.start)
+                        drawCircle(color = re.color.copy(alpha = alpha), radius = endpointRadius, center = re.end)
+                    }
+
+                    // Draw highlighted/incident edges
+                    routedEdges.filter { it.isHighlighted }.forEach { re ->
+                        val effect = if (re.edge.isActive) dashActive else dashHist
+                        drawPath(
+                            path = re.path,
+                            color = re.color.copy(alpha = 0.95f),
+                            style = Stroke(width = highlightStrokePx, cap = StrokeCap.Round, pathEffect = effect),
+                        )
+                        drawCircle(color = re.color.copy(alpha = 0.95f), radius = endpointRadius * 1.25f, center = re.start)
+                        drawCircle(color = re.color.copy(alpha = 0.95f), radius = endpointRadius * 1.25f, center = re.end)
+                    }
+
+                    // Draw container & external nodes
+                    layout.boxes.values.forEach { box ->
+                        val isSelected = box.id in state.selectedNodeIds
+                        val isSearchMatch = box.id in state.filtered.searchMatchedIds
+                        val isFocused = box.id == focusedNodeId
+                        val dimmed = (isIsolating && !isSelected) ||
+                            (hasSearch && !isSearchMatch) ||
+                            (focusedNodeId != null && !isFocused && routedEdges.none { it.isHighlighted && (it.edge.source == box.id || it.edge.target == box.id) })
+                        val alpha = if (dimmed) 0.22f else 1f
+
+                        val borderColor = when {
+                            isSearchMatch -> DockerNetColors.AmberAccent
+                            isSelected || isFocused -> DockerNetColors.CyanInternal
+                            box.isExternal && !box.isActive -> DockerNetColors.AmberAccent.copy(alpha = 0.6f)
+                            box.isExternal && box.isPrivate -> DockerNetColors.AmberAccent
+                            box.isExternal -> DockerNetColors.PinkExternal
+                            else -> DockerNetColors.Border
+                        }
+
+                        drawRoundRect(
+                            color = DockerNetColors.Card.copy(alpha = alpha),
+                            topLeft = box.rect.topLeft,
+                            size = box.rect.size,
+                            cornerRadius = cardCorner,
+                        )
+                        drawRoundRect(
+                            color = borderColor.copy(alpha = alpha),
+                            topLeft = box.rect.topLeft,
+                            size = box.rect.size,
+                            cornerRadius = cardCorner,
+                            style = Stroke(width = if (isSearchMatch || isSelected || isFocused) highlightBorderPx else borderStrokePx),
+                        )
+
+                        val dotColor = when {
+                            box.isExternal -> DockerNetColors.PinkExternal
+                            box.isActive -> DockerNetColors.EmeraldLive
+                            else -> DockerNetColors.AmberAccent
+                        }
+
+                        val dotY = if (box.isExternal) extDotY else containerDotY
+                        val titleY = if (box.isExternal) extTitleY else containerTitleY
+                        val subY = if (box.isExternal) extSubY else containerSubY
+
+                        drawCircle(
+                            color = dotColor.copy(alpha = alpha),
+                            radius = dotRadius,
+                            center = Offset(box.rect.left + cardDotX, box.rect.top + dotY),
+                        )
+
+                        drawSafeText(
+                            textMeasurer = textMeasurer,
+                            text = box.title,
+                            topLeft = Offset(box.rect.left + cardTitleX, box.rect.top + titleY),
+                            maxWidthPx = (box.rect.width - cardTitleX - cardTitlePadRight).toInt(),
+                            style = TextStyle(
+                                color = DockerNetColors.TextPrimary.copy(alpha = alpha),
+                                fontSize = if (box.isExternal) 11.5.sp else 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+
+                        drawSafeText(
+                            textMeasurer = textMeasurer,
+                            text = box.subtitle,
+                            topLeft = Offset(box.rect.left + cardSubtitleX, box.rect.top + subY),
+                            maxWidthPx = (box.rect.width - cardSubtitleX - cardSubPadRight).toInt(),
+                            style = TextStyle(
+                                color = DockerNetColors.TextSecondary.copy(alpha = alpha),
+                                fontSize = if (box.isExternal) 9.5.sp else 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        )
+                    }
+
+                    // Draw collision-free edge label pills after nodes
+                    val placedLabelRects = mutableListOf<Rect>()
+                    val orderedForLabels = routedEdges.sortedByDescending { it.isHighlighted }
+                    orderedForLabels.forEach { re ->
+                        val shouldShow = re.isHighlighted ||
+                            showAllLabels ||
+                            (!re.edge.isExternal && scale >= 0.65f) ||
+                            (re.edge.isExternal && scale >= 1.05f)
+                        if (!shouldShow || re.isDimmed) return@forEach
+
+                        val labelStyle = TextStyle(
+                            color = re.color,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        val measured = textMeasurer.measure(
+                            text = re.label,
+                            style = labelStyle,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            constraints = Constraints(maxWidth = maxLabelWidthPx.coerceAtLeast(1)),
+                        )
+                        val pillW = measured.size.width + labelPadX * 2f
+                        val pillH = measured.size.height + labelPadY * 2f
+                        val pillRect = Rect(
+                            left = re.mid.x - pillW / 2f,
+                            top = re.mid.y - pillH / 2f,
+                            right = re.mid.x + pillW / 2f,
+                            bottom = re.mid.y + pillH / 2f,
+                        )
+
+                        val inflated = pillRect.inflate(labelMarginPx)
+                        if (placedLabelRects.any { it.overlaps(inflated) }) {
+                            return@forEach
+                        }
+                        placedLabelRects.add(pillRect)
+
+                        drawRoundRect(
+                            color = DockerNetColors.CanvasBg.copy(alpha = 0.92f),
+                            topLeft = pillRect.topLeft,
+                            size = pillRect.size,
+                            cornerRadius = labelCorner,
+                        )
+                        drawRoundRect(
+                            color = re.color.copy(alpha = 0.55f),
+                            topLeft = pillRect.topLeft,
+                            size = pillRect.size,
+                            cornerRadius = labelCorner,
+                            style = Stroke(width = labelBorderPx),
+                        )
+                        drawText(
+                            textLayoutResult = measured,
+                            topLeft = Offset(pillRect.left + labelPadX, pillRect.top + labelPadY),
+                        )
+                    }
+                }
+            }
+
+            // Top-left subtle stats pill
+            Text(
+                text = "${state.filtered.containers.size} Container • ${state.filtered.externals.size} Extern • ${state.filtered.edges.size} Links",
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                color = DockerNetColors.TextSecondary,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(DockerNetColors.Surface.copy(alpha = 0.85f))
+                    .border(1.dp, DockerNetColors.Border, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+
+            // Multi-Select Isolation Banner
+            if (state.selectedNodeIds.size >= 2) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DockerNetColors.Surface.copy(alpha = 0.95f))
+                        .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${state.selectedNodeIds.size} gewählt", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.CyanInternal)
+                    Text(
+                        text = if (state.isolateSelected) "Isoliert" else "Alle Links",
+                        fontSize = 12.sp,
+                        color = DockerNetColors.TextPrimary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(DockerNetColors.CyanInternal.copy(alpha = 0.2f))
+                            .clickable(onClick = onToggleIsolate)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Auswahl aufheben",
+                        tint = DockerNetColors.RoseError,
+                        modifier = Modifier.clickable(onClick = onClearSelection),
                     )
                 }
             }
 
-            withTransform({
-                translate(pan.x, pan.y)
-                scale(scale, scale, Offset.Zero)
-            }) {
-                // 1. Draw groups
-                layout.groups.forEach { g ->
-                    drawRoundRect(
-                        color = DockerNetColors.Surface.copy(alpha = 0.65f),
-                        topLeft = g.rect.topLeft,
-                        size = g.rect.size,
-                        cornerRadius = groupCorner,
-                    )
-                    drawRoundRect(
-                        color = DockerNetColors.Border,
-                        topLeft = g.rect.topLeft,
-                        size = g.rect.size,
-                        cornerRadius = groupCorner,
-                        style = Stroke(width = borderStrokePx),
-                    )
-                    drawSafeText(
-                        textMeasurer = textMeasurer,
-                        text = "${g.name} (${g.count})",
-                        topLeft = Offset(g.rect.left + groupHeaderPadX, g.rect.top + groupHeaderPadY),
-                        maxWidthPx = (g.rect.width - groupHeaderPadX * 2f).toInt(),
-                        style = TextStyle(
-                            color = DockerNetColors.CyanInternal,
+            // Non-blocking focused node pill at BottomStart
+            val focusedBox = focusedNodeId?.let { layout.boxes[it] }
+            if (focusedBox != null && !state.multiSelectMode) {
+                val linkCount = state.filtered.edges.count { it.source == focusedBox.id || it.target == focusedBox.id }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 14.dp, bottom = 14.dp, end = 160.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DockerNetColors.Surface.copy(alpha = 0.95f))
+                        .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = focusedBox.title,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                }
-
-                // 2. Draw non-highlighted edges before nodes
-                routedEdges.filter { !it.isHighlighted }.forEach { re ->
-                    val alpha = when {
-                        re.isDimmed -> 0.12f
-                        re.edge.isExternal && re.edge.isActive -> 0.42f
-                        re.edge.isExternal -> 0.24f
-                        re.edge.isActive -> 0.70f
-                        else -> 0.40f
-                    }
-                    val effect = if (re.edge.isActive) dashActive else dashHist
-                    drawPath(
-                        path = re.path,
-                        color = re.color.copy(alpha = alpha),
-                        style = Stroke(width = normalStrokePx, cap = StrokeCap.Round, pathEffect = effect),
-                    )
-                    drawCircle(color = re.color.copy(alpha = alpha), radius = endpointRadius, center = re.start)
-                    drawCircle(color = re.color.copy(alpha = alpha), radius = endpointRadius, center = re.end)
-                }
-
-                // 3. Draw highlighted/incident edges
-                routedEdges.filter { it.isHighlighted }.forEach { re ->
-                    val effect = if (re.edge.isActive) dashActive else dashHist
-                    drawPath(
-                        path = re.path,
-                        color = re.color.copy(alpha = 0.95f),
-                        style = Stroke(width = highlightStrokePx, cap = StrokeCap.Round, pathEffect = effect),
-                    )
-                    drawCircle(color = re.color.copy(alpha = 0.95f), radius = endpointRadius * 1.25f, center = re.start)
-                    drawCircle(color = re.color.copy(alpha = 0.95f), radius = endpointRadius * 1.25f, center = re.end)
-                }
-
-                // 4. Draw container & external nodes
-                layout.boxes.values.forEach { box ->
-                    val isSelected = box.id in state.selectedNodeIds
-                    val isSearchMatch = box.id in state.filtered.searchMatchedIds
-                    val isInspected = when (val target = state.inspectorTarget) {
-                        is InspectorTarget.Container -> target.node.id == box.id
-                        is InspectorTarget.External -> target.node.id == box.id
-                        else -> false
-                    }
-                    val dimmed = (isIsolating && !isSelected) || (hasSearch && !isSearchMatch)
-                    val alpha = if (dimmed) 0.25f else 1f
-
-                    val borderColor = when {
-                        isSearchMatch -> DockerNetColors.AmberAccent
-                        isSelected || isInspected -> DockerNetColors.CyanInternal
-                        box.isExternal && !box.isActive -> DockerNetColors.AmberAccent.copy(alpha = 0.6f)
-                        box.isExternal && box.isPrivate -> DockerNetColors.AmberAccent
-                        box.isExternal -> DockerNetColors.PinkExternal
-                        else -> DockerNetColors.Border
-                    }
-
-                    drawRoundRect(
-                        color = DockerNetColors.Card.copy(alpha = alpha),
-                        topLeft = box.rect.topLeft,
-                        size = box.rect.size,
-                        cornerRadius = cardCorner,
-                    )
-                    drawRoundRect(
-                        color = borderColor.copy(alpha = alpha),
-                        topLeft = box.rect.topLeft,
-                        size = box.rect.size,
-                        cornerRadius = cardCorner,
-                        style = Stroke(width = if (isSearchMatch || isSelected || isInspected) highlightBorderPx else borderStrokePx),
-                    )
-
-                    val dotColor = when {
-                        box.isExternal -> DockerNetColors.PinkExternal
-                        box.isActive -> DockerNetColors.EmeraldLive
-                        else -> DockerNetColors.AmberAccent
-                    }
-
-                    val dotY = if (box.isExternal) extDotY else containerDotY
-                    val titleY = if (box.isExternal) extTitleY else containerTitleY
-                    val subY = if (box.isExternal) extSubY else containerSubY
-
-                    drawCircle(
-                        color = dotColor.copy(alpha = alpha),
-                        radius = dotRadius,
-                        center = Offset(box.rect.left + cardDotX, box.rect.top + dotY),
-                    )
-
-                    drawSafeText(
-                        textMeasurer = textMeasurer,
-                        text = box.title,
-                        topLeft = Offset(box.rect.left + cardTitleX, box.rect.top + titleY),
-                        maxWidthPx = (box.rect.width - cardTitleX - cardTitlePadRight).toInt(),
-                        style = TextStyle(
-                            color = DockerNetColors.TextPrimary.copy(alpha = alpha),
-                            fontSize = if (box.isExternal) 11.5.sp else 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
-
-                    drawSafeText(
-                        textMeasurer = textMeasurer,
-                        text = box.subtitle,
-                        topLeft = Offset(box.rect.left + cardSubtitleX, box.rect.top + subY),
-                        maxWidthPx = (box.rect.width - cardSubtitleX - cardSubPadRight).toInt(),
-                        style = TextStyle(
-                            color = DockerNetColors.TextSecondary.copy(alpha = alpha),
-                            fontSize = if (box.isExternal) 9.5.sp else 10.sp,
+                            color = DockerNetColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "$linkCount Links",
+                            fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                }
-
-                // 5. Draw collision-free edge label pills after nodes
-                val placedLabelRects = mutableListOf<Rect>()
-                val orderedForLabels = routedEdges.sortedByDescending { it.isHighlighted }
-                orderedForLabels.forEach { re ->
-                    val shouldShow = re.isHighlighted ||
-                        showAllLabels ||
-                        (!re.edge.isExternal && scale >= 0.65f) ||
-                        (re.edge.isExternal && scale >= 1.05f)
-                    if (!shouldShow || re.isDimmed) return@forEach
-
-                    val labelStyle = TextStyle(
-                        color = re.color,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    val measured = textMeasurer.measure(
-                        text = re.label,
-                        style = labelStyle,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                        constraints = Constraints(maxWidth = maxLabelWidthPx.coerceAtLeast(1)),
-                    )
-                    val pillW = measured.size.width + labelPadX * 2f
-                    val pillH = measured.size.height + labelPadY * 2f
-                    val pillRect = Rect(
-                        left = re.mid.x - pillW / 2f,
-                        top = re.mid.y - pillH / 2f,
-                        right = re.mid.x + pillW / 2f,
-                        bottom = re.mid.y + pillH / 2f,
-                    )
-
-                    val inflated = pillRect.inflate(labelMarginPx)
-                    if (placedLabelRects.any { it.overlaps(inflated) }) {
-                        return@forEach
+                            color = DockerNetColors.TextSecondary,
+                        )
                     }
-                    placedLabelRects.add(pillRect)
-
-                    drawRoundRect(
-                        color = DockerNetColors.CanvasBg.copy(alpha = 0.92f),
-                        topLeft = pillRect.topLeft,
-                        size = pillRect.size,
-                        cornerRadius = labelCorner,
-                    )
-                    drawRoundRect(
-                        color = re.color.copy(alpha = 0.55f),
-                        topLeft = pillRect.topLeft,
-                        size = pillRect.size,
-                        cornerRadius = labelCorner,
-                        style = Stroke(width = labelBorderPx),
-                    )
-                    drawText(
-                        textLayoutResult = measured,
-                        topLeft = Offset(pillRect.left + labelPadX, pillRect.top + labelPadY),
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(DockerNetColors.CyanInternal.copy(alpha = 0.2f))
+                            .clickable {
+                                val container = state.filtered.containers.firstOrNull { it.id == focusedBox.id }
+                                if (container != null) {
+                                    onInspect(InspectorTarget.Container(container))
+                                } else {
+                                    val ext = state.filtered.externals.firstOrNull { it.id == focusedBox.id }
+                                    if (ext != null) onInspect(InspectorTarget.External(ext))
+                                }
+                            }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = DockerNetColors.CyanInternal,
+                            modifier = Modifier.padding(end = 2.dp),
+                        )
+                        Text("Details", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.CyanInternal)
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Auswahl aufheben",
+                        tint = DockerNetColors.TextSecondary,
+                        modifier = Modifier.clickable { focusedNodeId = null },
                     )
                 }
             }
-        }
 
-        // Top-left subtle stats pill
-        Text(
-            text = "${state.filtered.containers.size} Container • ${state.filtered.externals.size} Extern • ${state.filtered.edges.size} Links",
-            fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            color = DockerNetColors.TextSecondary,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(10.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(DockerNetColors.Surface.copy(alpha = 0.85f))
-                .border(1.dp, DockerNetColors.Border, RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-
-        // Multi-Select Isolation Banner
-        if (state.selectedNodeIds.size >= 2) {
+            // Bottom-right controls: Labels Toggle + Touch Multi-Select + Fit to Screen
             Row(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(DockerNetColors.Surface.copy(alpha = 0.95f))
-                    .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .align(Alignment.BottomEnd)
+                    .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${state.selectedNodeIds.size} gewählt", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.CyanInternal)
-                Text(
-                    text = if (state.isolateSelected) "Isoliert" else "Alle Links",
-                    fontSize = 12.sp,
-                    color = DockerNetColors.TextPrimary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(DockerNetColors.CyanInternal.copy(alpha = 0.2f))
-                        .clickable(onClick = onToggleIsolate)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Auswahl aufheben",
-                    tint = DockerNetColors.RoseError,
-                    modifier = Modifier.clickable(onClick = onClearSelection),
-                )
-            }
-        }
-
-        // Bottom-right controls: Labels Toggle + Touch Multi-Select + Fit to Screen
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SmallFloatingActionButton(
-                onClick = { showAllLabels = !showAllLabels },
-                containerColor = if (showAllLabels) DockerNetColors.CyanInternal.copy(alpha = 0.25f) else DockerNetColors.Surface,
-                contentColor = if (showAllLabels) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary,
-            ) {
-                Icon(
-                    imageVector = if (showAllLabels) Icons.Default.Label else Icons.Default.LabelOff,
-                    contentDescription = "Verbindungs-Labels ein/aus",
-                )
-            }
-            SmallFloatingActionButton(
-                onClick = onToggleMultiSelect,
-                containerColor = if (state.multiSelectMode) DockerNetColors.CyanInternal.copy(alpha = 0.25f) else DockerNetColors.Surface,
-                contentColor = if (state.multiSelectMode) DockerNetColors.CyanInternal else DockerNetColors.TextPrimary,
-            ) {
-                Icon(Icons.Default.Layers, contentDescription = "Mehrfachauswahl")
-            }
-            SmallFloatingActionButton(
-                onClick = { fitToScreen() },
-                containerColor = DockerNetColors.Surface,
-                contentColor = DockerNetColors.CyanInternal,
-            ) {
-                Icon(Icons.Default.CenterFocusStrong, contentDescription = "Ansicht einpassen")
+                SmallFloatingActionButton(
+                    onClick = { showAllLabels = !showAllLabels },
+                    containerColor = if (showAllLabels) DockerNetColors.CyanInternal.copy(alpha = 0.25f) else DockerNetColors.Surface,
+                    contentColor = if (showAllLabels) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary,
+                ) {
+                    Icon(
+                        imageVector = if (showAllLabels) Icons.AutoMirrored.Filled.Label else Icons.AutoMirrored.Filled.LabelOff,
+                        contentDescription = "Verbindungs-Labels ein/aus",
+                    )
+                }
+                SmallFloatingActionButton(
+                    onClick = onToggleMultiSelect,
+                    containerColor = if (state.multiSelectMode) DockerNetColors.CyanInternal.copy(alpha = 0.25f) else DockerNetColors.Surface,
+                    contentColor = if (state.multiSelectMode) DockerNetColors.CyanInternal else DockerNetColors.TextPrimary,
+                ) {
+                    Icon(Icons.Default.Layers, contentDescription = "Mehrfachauswahl")
+                }
+                SmallFloatingActionButton(
+                    onClick = { fitToScreen() },
+                    containerColor = DockerNetColors.Surface,
+                    contentColor = DockerNetColors.CyanInternal,
+                ) {
+                    Icon(Icons.Default.CenterFocusStrong, contentDescription = "Ansicht einpassen")
+                }
             }
         }
     }

@@ -72,12 +72,12 @@ fun StacksScreen(
             value = state.searchQuery,
             onValueChange = onSearchChange,
             singleLine = true,
-            placeholder = { Text("Container, Stack, IP markieren...", fontSize = 13.sp, color = DockerNetColors.TextSecondary) },
+            placeholder = { Text("Container, Stack, IP filtern...", fontSize = 13.sp, color = DockerNetColors.TextSecondary) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = DockerNetColors.TextSecondary) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (hasSearch) {
-                        BadgePill("${state.filtered.searchMatchedIds.size}", DockerNetColors.AmberAccent)
+                        BadgePill("${state.filtered.containers.size}", DockerNetColors.AmberAccent)
                         IconButton(onClick = { onSearchChange("") }) {
                             Icon(Icons.Default.Close, contentDescription = "Suche leeren", tint = DockerNetColors.TextSecondary)
                         }
@@ -155,13 +155,11 @@ fun StacksScreen(
                     items(members, key = { "$groupName:${it.id}" }) { container ->
                         val activeEdges = state.filtered.edges.filter { it.source == container.id || it.target == container.id }
                         val isMatch = container.id in state.filtered.searchMatchedIds
-                        val isDimmed = hasSearch && !isMatch
                         ContainerCardItem(
                             container = container,
                             activeLinkCount = activeEdges.count { it.isActive },
                             histLinkCount = activeEdges.count { !it.isActive },
                             isSearchMatch = isMatch,
-                            isDimmed = isDimmed,
                             onClick = { onInspect(InspectorTarget.Container(container)) },
                         )
                     }
@@ -177,7 +175,6 @@ private fun ContainerCardItem(
     activeLinkCount: Int,
     histLinkCount: Int,
     isSearchMatch: Boolean,
-    isDimmed: Boolean,
     onClick: () -> Unit,
 ) {
     val isRunning = container.state.equals("running", ignoreCase = true)
@@ -190,7 +187,6 @@ private fun ContainerCardItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (isDimmed) 0.35f else 1f)
             .clip(RoundedCornerShape(12.dp))
             .background(DockerNetColors.Card)
             .border(if (isSearchMatch) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))

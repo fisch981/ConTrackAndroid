@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.0.3] - 2026-12-16
+
+### Deutsch
+- Ersten Tab in Container umbenannt, Darstellungs-Umschalter (Stacks/Netze/Images/Flach) im Graph ergänzt, nicht-blockierende Knoten-Auswahl mit Fokus-Leiste statt sofortigem Details-Sheet, echtes Filtern für Suche/Ports/Isolation sowie kreuzungsarmes DAG-/Barycenter-Layout mit rechtwinkligem Smooth-Step-Routing wie in der Web-GUI.
+
+### English
+- Renamed first tab to Container, added view mode switcher (Stacks/Networks/Images/Flat) to Graph, non-blocking node selection pill instead of immediate details sheet, true filtering for search/ports/isolation, and Web-GUI-style DAG/barycenter layout with orthogonal smooth-step routing.
+
 ## [1.0.2] - 2026-12-16
 
 ### Deutsch

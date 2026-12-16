@@ -13,9 +13,9 @@
 **DockerNet** für Android ist ein nativer Jetpack-Compose-Client für den DockerNet-Topologie-Server (`https://dockernet.server1.lokal`). Die App visualisiert laufende Docker-Container, Compose-Stacks, Netzwerke sowie aktive und historische TCP/UDP-Verbindungen in Echtzeit.
 
 ### ⚡ Funktionen
-- **Stacks & Container (Standardansicht):** Aufklappbare Compose-Stacks, Netze, Images oder flache Liste mit Live-CPU/RAM-Balken und Status-Badges.
-- **Hardware-beschleunigter Topologie-Graph (Compose Canvas):** Flüssiges Pinch-to-Zoom & Panning mit Links-nach-Rechts-Korridor-Layout, Touch-Mehrfachauswahl zur Verbindungsisolation und farblicher Trennung zwischen aktiven (Cyan/Pink) und historischen (Indigo/Amber) Verbindungen.
-- **Live- & Historien-Traffic-Feed:** Einstellbarer Zeitraum (`Nur Live` bis `24 Std`), Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) und dynamischer Port/Protokoll-Filter inkl. Dienstnamen (`HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`, ...).
+- **Container (Standardansicht):** Aufklappbare Compose-Stacks, Netze, Images oder flache Liste mit Live-CPU/RAM-Balken, Status-Badges und direkter Suchfilterung.
+- **Hardware-beschleunigter Topologie-Graph (Compose Canvas):** Direkter Darstellungs-Umschalter (`Stacks`, `Netze`, `Images`, `Flach`), kreuzungsarmes DAG-/Barycenter-Layout wie in der Web-GUI, rechtwinkliges Smooth-Step-Routing mit gepackten Korridor-Bahnen, nicht-blockierende Knoten-Auswahl (Fokus-Leiste mit *Details*-Button), Touch-Mehrfachauswahl sowie kollisionsfreie Label-Pills.
+- **Live- & Historien-Traffic-Feed:** Einstellbarer Zeitraum (`Nur Live` bis `24 Std`), Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) und dynamischer Port/Protokoll-Filter, die jeweils echte Teilmengen filtern (inkl. Dienstnamen wie `HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`).
 - **Inspector-Details:** Tippen auf Container, Verbindungen oder externe Ziele öffnet ein Bottom-Sheet mit offenen Ports, Reverse-DNS-Domains, Mounts (`RO`/`RW`) und Zeitstempeln.
 - **Heimnetz- & Mock-Modus:** Konfigurierbare Server-URL, optionale Akzeptanz lokaler Self-Signed-TLS-Zertifikate (`*.server1.lokal`), `/api/health`-Verbindungstest sowie eingebauter Offline-Mock-Modus.
 
@@ -36,9 +36,9 @@ Die aktuellste signierte Release-APK (`DockerNet-release.apk`) steht unter den G
 **DockerNet** for Android is a native Jetpack Compose client for the DockerNet topology server (`https://dockernet.server1.lokal`). It visualizes running Docker containers, Compose stacks, networks, and active/historical TCP/UDP connections in real time.
 
 ### ⚡ Features
-- **Stacks & Containers (Default View):** Collapsible Compose stacks, networks, images, or flat list with live CPU/RAM gauges and status badges.
-- **Hardware-Accelerated Topology Graph (Compose Canvas):** Smooth pinch-to-zoom & pan with left-to-right corridor routing, touch multi-selection to isolate edges, and color coding for active (Cyan/Pink) vs. historical (Indigo/Amber) links.
-- **Live & Historical Traffic Feed:** Configurable history window (`Live only` up to `24h`), direction filters (`All`, `Active`, `Internal only`, `External`), and dynamic port/protocol filter with well-known service names (`HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`, ...).
+- **Container (Default View):** Collapsible Compose stacks, networks, images, or flat list with live CPU/RAM gauges, status badges, and live search filtering.
+- **Hardware-Accelerated Topology Graph (Compose Canvas):** Inline view mode switcher (`Stacks`, `Netze`, `Images`, `Flach`), Web-GUI-style DAG/barycenter layout to minimize crossings, orthogonal smooth-step routing with interval-packed corridor tracks, non-blocking node focus pill with a *Details* button, touch multi-select, and collision-free label pills.
+- **Live & Historical Traffic Feed:** Configurable history window (`Live only` up to `24h`), direction filters (`All`, `Active`, `Internal only`, `External`), and dynamic port/protocol filtering that truly filters matching nodes and edges (with service labels such as `HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`).
 - **Detail Inspector:** Tap any container, connection, or external target to inspect open ports, reverse-DNS domains, mounts (`RO`/`RW`), and timestamps.
 - **Homelab TLS & Mock Mode:** Configurable server URL, optional trust for local self-signed TLS certificates (`*.server1.lokal`), `/api/health` check, and built-in offline mock mode.
 

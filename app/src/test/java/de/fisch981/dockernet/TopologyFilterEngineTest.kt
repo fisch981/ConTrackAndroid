@@ -79,7 +79,7 @@ class TopologyFilterEngineTest {
     }
 
     @Test
-    fun searchHighlightsWithoutHidingContainers() {
+    fun searchFiltersContainersInsteadOfOnlyHighlighting() {
         val snap = MockTopologyProvider.nextSnapshot()
         val res = TopologyFilterEngine.filter(
             snapshot = snap,
@@ -91,9 +91,30 @@ class TopologyFilterEngineTest {
             selectedNodeIds = emptySet(),
             isolateSelected = true,
         )
-        assertEquals(snap.containers.size, res.containers.size)
+        assertEquals(3, res.containers.size)
+        assertTrue(res.containers.none { it.id == "c-traefik" })
+        assertEquals(setOf("immich"), res.groups.keys)
         assertEquals(3, res.searchMatchedIds.size)
-        assertFalse("c-traefik" in res.searchMatchedIds)
+    }
+
+    @Test
+    fun portProtoFilterHidesUnrelatedContainers() {
+        val snap = MockTopologyProvider.nextSnapshot()
+        val res = TopologyFilterEngine.filter(
+            snapshot = snap,
+            groupBy = GroupByMode.STACK,
+            filterMode = FilterMode.ALL,
+            historyWindow = HistoryWindow.HOUR_24,
+            selectedPortProtos = setOf("tcp:5432"),
+            searchQuery = "",
+            selectedNodeIds = emptySet(),
+            isolateSelected = true,
+        )
+        assertTrue(res.containers.isNotEmpty())
+        assertTrue(res.containers.size < snap.containers.size)
+        assertTrue(res.edges.all { it.protocol.equals("tcp", ignoreCase = true) && it.targetPort == 5432 })
+        val participating = res.edges.flatMap { listOf(it.source, it.target) }.toSet()
+        assertTrue(res.containers.all { it.id in participating })
     }
 
     @Test
@@ -109,6 +130,7 @@ class TopologyFilterEngineTest {
             selectedNodeIds = setOf("c-traefik", "c-sidereal"),
             isolateSelected = true,
         )
+        assertEquals(2, res.containers.size)
         assertEquals(1, res.edges.size)
         assertEquals("e-traefik-sidereal", res.edges.first().id)
     }
