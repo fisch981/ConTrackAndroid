@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.0.4] - 2026-12-16
+
+### Deutsch
+- Überlappungen im Graph behoben (feste Statusleiste und kollisionsfreie Fokus-Karte), verwirrenden Labels-Schalter entfernt und untere Aktionsleiste klar mit Mehrfachauswahl und Einpassen beschriftet.
+
+### English
+- Fixed UI overlaps in Graph view (non-overlapping stats strip and focus bar), removed the confusing Labels toggle, and labeled the bottom action bar clearly with Multi-Select and Fit.
+
 ## [1.0.3] - 2026-12-16
 
 ### Deutsch

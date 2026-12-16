@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -323,7 +322,6 @@ fun GraphScreen(
     var scale by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var showAllLabels by remember { mutableStateOf(false) }
     var focusedNodeId by remember { mutableStateOf<String?>(null) }
 
     val layout = remember(state.filtered, state.groupBy, density) {
@@ -709,6 +707,37 @@ fun GraphScreen(
                 )
             }
         }
+
+        // Non-overlapping stats strip below mode bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(DockerNetColors.Surface.copy(alpha = 0.7f))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${state.filtered.containers.size} Container • ${state.filtered.externals.size} Extern • ${state.filtered.edges.size} Links",
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                color = DockerNetColors.TextSecondary,
+            )
+            if (state.multiSelectMode) {
+                Text(
+                    text = "Mehrfachauswahl aktiv",
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = DockerNetColors.CyanInternal,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(DockerNetColors.Border),
+        )
 
         Box(
             modifier = Modifier
@@ -1096,7 +1125,6 @@ fun GraphScreen(
                     val orderedForLabels = routedEdges.sortedByDescending { it.isHighlighted }
                     orderedForLabels.forEach { re ->
                         val shouldShow = re.isHighlighted ||
-                            showAllLabels ||
                             (!re.edge.isExternal && scale >= 0.65f) ||
                             (re.edge.isExternal && scale >= 1.05f)
                         if (!shouldShow || re.isDimmed) return@forEach
@@ -1150,27 +1178,12 @@ fun GraphScreen(
                 }
             }
 
-            // Top-left subtle stats pill
-            Text(
-                text = "${state.filtered.containers.size} Container • ${state.filtered.externals.size} Extern • ${state.filtered.edges.size} Links",
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                color = DockerNetColors.TextSecondary,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(DockerNetColors.Surface.copy(alpha = 0.85f))
-                    .border(1.dp, DockerNetColors.Border, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-
             // Multi-Select Isolation Banner
             if (state.selectedNodeIds.size >= 2) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 40.dp)
+                        .padding(top = 10.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(DockerNetColors.Surface.copy(alpha = 0.95f))
                         .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
@@ -1198,22 +1211,23 @@ fun GraphScreen(
                 }
             }
 
-            // Non-blocking focused node pill at BottomStart
+            // Non-blocking focused node card docked cleanly at BottomCenter
             val focusedBox = focusedNodeId?.let { layout.boxes[it] }
             if (focusedBox != null && !state.multiSelectMode) {
                 val linkCount = state.filtered.edges.count { it.source == focusedBox.id || it.target == focusedBox.id }
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 14.dp, bottom = 14.dp, end = 160.dp)
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(DockerNetColors.Surface.copy(alpha = 0.95f))
+                        .background(DockerNetColors.Surface.copy(alpha = 0.96f))
                         .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = focusedBox.title,
                             fontSize = 12.sp,
@@ -1223,7 +1237,7 @@ fun GraphScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "$linkCount Links",
+                            text = "$linkCount ${if (linkCount == 1) "Link" else "Links"}",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             color = DockerNetColors.TextSecondary,
@@ -1242,7 +1256,7 @@ fun GraphScreen(
                                     if (ext != null) onInspect(InspectorTarget.External(ext))
                                 }
                             }
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1250,7 +1264,7 @@ fun GraphScreen(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
                             tint = DockerNetColors.CyanInternal,
-                            modifier = Modifier.padding(end = 2.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                         Text("Details", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.CyanInternal)
                     }
@@ -1258,44 +1272,85 @@ fun GraphScreen(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Auswahl aufheben",
                         tint = DockerNetColors.TextSecondary,
-                        modifier = Modifier.clickable { focusedNodeId = null },
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { focusedNodeId = null },
                     )
-                }
-            }
-
-            // Bottom-right controls: Labels Toggle + Touch Multi-Select + Fit to Screen
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SmallFloatingActionButton(
-                    onClick = { showAllLabels = !showAllLabels },
-                    containerColor = if (showAllLabels) DockerNetColors.CyanInternal.copy(alpha = 0.25f) else DockerNetColors.Surface,
-                    contentColor = if (showAllLabels) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary,
-                ) {
-                    Icon(
-                        imageVector = if (showAllLabels) Icons.AutoMirrored.Filled.Label else Icons.AutoMirrored.Filled.LabelOff,
-                        contentDescription = "Verbindungs-Labels ein/aus",
-                    )
-                }
-                SmallFloatingActionButton(
-                    onClick = onToggleMultiSelect,
-                    containerColor = if (state.multiSelectMode) DockerNetColors.CyanInternal.copy(alpha = 0.25f) else DockerNetColors.Surface,
-                    contentColor = if (state.multiSelectMode) DockerNetColors.CyanInternal else DockerNetColors.TextPrimary,
-                ) {
-                    Icon(Icons.Default.Layers, contentDescription = "Mehrfachauswahl")
-                }
-                SmallFloatingActionButton(
-                    onClick = { fitToScreen() },
-                    containerColor = DockerNetColors.Surface,
-                    contentColor = DockerNetColors.CyanInternal,
-                ) {
-                    Icon(Icons.Default.CenterFocusStrong, contentDescription = "Ansicht einpassen")
                 }
             }
         }
+
+        // Dedicated labeled toolbar below Canvas (no overlap with graph or focus card)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(DockerNetColors.Border),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(DockerNetColors.Surface)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GraphToolbarButton(
+                icon = Icons.Default.Layers,
+                label = "Mehrfachauswahl",
+                active = state.multiSelectMode,
+                onClick = onToggleMultiSelect,
+                modifier = Modifier.weight(1f),
+            )
+            GraphToolbarButton(
+                icon = Icons.Default.CenterFocusStrong,
+                label = "Einpassen",
+                active = false,
+                tintOverride = DockerNetColors.CyanInternal,
+                onClick = { fitToScreen() },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GraphToolbarButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tintOverride: Color? = null,
+) {
+    val bg = if (active) DockerNetColors.CyanInternal.copy(alpha = 0.2f) else DockerNetColors.Card
+    val border = if (active) DockerNetColors.CyanInternal.copy(alpha = 0.6f) else DockerNetColors.Border
+    val fg = tintOverride ?: if (active) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = fg,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 6.dp),
+        )
     }
 }
 
