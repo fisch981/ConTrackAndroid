@@ -31,18 +31,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.fisch981.dockernet.data.WellKnownPorts
@@ -199,10 +201,11 @@ fun GraphScreen(
                         cornerRadius = CornerRadius(18f, 18f),
                         style = Stroke(width = 1.5f),
                     )
-                    drawText(
+                    drawSafeText(
                         textMeasurer = textMeasurer,
                         text = "${g.name} (${g.count})",
                         topLeft = Offset(g.rect.left + 16f, g.rect.top + 12f),
+                        maxWidthPx = (g.rect.width - 28f).toInt(),
                         style = TextStyle(color = DockerNetColors.CyanInternal, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
                     )
                 }
@@ -244,10 +247,11 @@ fun GraphScreen(
 
                     val svc = WellKnownPorts.getServiceName(edge.protocol, edge.targetPort)
                     val label = "${edge.protocol.uppercase()} :${edge.targetPort}" + (if (svc != null) " $svc" else "")
-                    drawText(
+                    drawSafeText(
                         textMeasurer = textMeasurer,
                         text = label,
                         topLeft = Offset(midX - 30f, (start.y + end.y) / 2f - 10f),
+                        maxWidthPx = 180,
                         style = TextStyle(color = edgeColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace, background = DockerNetColors.CanvasBg.copy(alpha = 0.85f)),
                     )
                 }
@@ -288,19 +292,19 @@ fun GraphScreen(
                         center = Offset(box.rect.left + 16f, box.rect.top + 22f),
                     )
 
-                    drawText(
+                    drawSafeText(
                         textMeasurer = textMeasurer,
                         text = box.title,
                         topLeft = Offset(box.rect.left + 28f, box.rect.top + 13f),
-                        size = Size(box.rect.width - 36f, 24f),
+                        maxWidthPx = (box.rect.width - 36f).toInt(),
                         style = TextStyle(color = DockerNetColors.TextPrimary.copy(alpha = alpha), fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     )
 
-                    drawText(
+                    drawSafeText(
                         textMeasurer = textMeasurer,
                         text = box.subtitle,
                         topLeft = Offset(box.rect.left + 14f, box.rect.top + 44f),
-                        size = Size(box.rect.width - 24f, 24f),
+                        maxWidthPx = (box.rect.width - 24f).toInt(),
                         style = TextStyle(color = DockerNetColors.TextSecondary.copy(alpha = alpha), fontSize = 11.sp, fontFamily = FontFamily.Monospace),
                     )
                 }
@@ -366,4 +370,24 @@ fun GraphScreen(
             }
         }
     }
+}
+
+private fun DrawScope.drawSafeText(
+    textMeasurer: TextMeasurer,
+    text: String,
+    topLeft: Offset,
+    maxWidthPx: Int,
+    style: TextStyle,
+) {
+    val layoutResult = textMeasurer.measure(
+        text = text,
+        style = style,
+        overflow = TextOverflow.Ellipsis,
+        maxLines = 1,
+        constraints = Constraints(maxWidth = maxWidthPx.coerceAtLeast(1)),
+    )
+    drawText(
+        textLayoutResult = layoutResult,
+        topLeft = topLeft,
+    )
 }

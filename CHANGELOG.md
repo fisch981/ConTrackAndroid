@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.0.1] - 2026-12-16
+
+### Deutsch
+- Absturz beim Öffnen des Graph-Tabs behoben (`drawText`-Constraints bei großen Weltkoordinaten innerhalb von `withTransform`).
+
+### English
+- Fixed crash when opening the Graph tab (`drawText` constraints with large world coordinates inside `withTransform`).
+
 ## [1.0.0] - 2026-12-16
 
 ### Deutsch
