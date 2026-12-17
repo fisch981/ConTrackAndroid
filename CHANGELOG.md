@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.1.2] - 2026-12-17
+
+### Deutsch
+- Internet-Block aus der Web-GUI integriert: Alle öffentlichen Internet-Ziele lassen sich im Graph per Knopfdruck zu einem einzigen Internet-Block bündeln (LAN-Ziele bleiben separat).
+
+### English
+- Integrated the Web GUI Internet Block feature: collapse all public internet targets into a single aggregated Internet block in the Graph view with one tap (keeping LAN targets separate).
+
 ## [1.1.1] - 2026-12-17
 
 ### Deutsch
