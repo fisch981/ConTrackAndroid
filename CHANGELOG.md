@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.0.5] - 2026-12-17
+
+### Deutsch
+- Verbindungsfarben, Deckkraft, Strichstärken, Dash-Muster und Label-Pills im Graph, Traffic-Feed und Inspector exakt an die Web-GUI angepasst (Cyan/Pink aktiv, Indigo/Amber historisch).
+
+### English
+- Aligned connection colors, opacities, stroke widths, dash patterns, and label pills across Graph, Traffic feed, and Inspector 1:1 with the Web GUI (Cyan/Pink active, Indigo/Amber historical).
+
 ## [1.0.4] - 2026-12-16
 
 ### Deutsch

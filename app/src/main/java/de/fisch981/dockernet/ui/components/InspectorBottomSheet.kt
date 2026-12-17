@@ -248,7 +248,7 @@ fun InspectorBottomSheet(
                             ClickableLinkRow(
                                 label = containerNames[e.source] ?: e.source,
                                 trailing = ":${e.targetPort}/${e.protocol}",
-                                trailingColor = DockerNetColors.PinkExternal,
+                                trailingColor = if (e.isActive) DockerNetColors.PinkExternal else DockerNetColors.AmberAccent,
                                 onClick = { onSelectContainerId(e.source) },
                             )
                         }

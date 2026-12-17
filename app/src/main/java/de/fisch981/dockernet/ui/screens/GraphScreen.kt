@@ -790,12 +790,14 @@ fun GraphScreen(
                 val extDotY = (17f * fontScale).dp.toPx()
                 val extTitleY = (8f * fontScale).dp.toPx()
                 val extSubY = (30f * fontScale).dp.toPx()
-                val normalStrokePx = 1.2.dp.toPx()
-                val highlightStrokePx = 2.3.dp.toPx()
+                val activeInternalStrokePx = 1.9.dp.toPx()
+                val histStrokePx = 1.6.dp.toPx()
+                val highlightStrokePx = 2.8.dp.toPx()
                 val borderStrokePx = 1.dp.toPx()
                 val highlightBorderPx = 2.dp.toPx()
-                val dashActive = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()), 0f)
-                val dashHist = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()), 0f)
+                val dashActiveInternal = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 7.dp.toPx()), 0f)
+                val dashActiveExternal = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()), 0f)
+                val dashHist = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()), 0f)
                 val labelPadX = 5.dp.toPx()
                 val labelPadY = 2.dp.toPx()
                 val labelMarginPx = 4.dp.toPx()
@@ -817,16 +819,16 @@ fun GraphScreen(
                     val srcRect = layout.boxes[edge.source]?.rect ?: return@mapIndexedNotNull null
                     val dstRect = layout.boxes[edge.target]?.rect ?: return@mapIndexedNotNull null
 
-                    val edgeColor = when {
-                        edge.isActive && edge.isExternal -> DockerNetColors.PinkExternal
-                        edge.isActive -> DockerNetColors.CyanInternal
-                        edge.isExternal -> DockerNetColors.AmberAccent
-                        else -> DockerNetColors.IndigoHist
-                    }
-
                     val incident = edge.source in highlightedNodeIds || edge.target in highlightedNodeIds
                     val isHighlighted = hasHighlight && incident
                     val isDimmed = hasHighlight && !incident
+
+                    val edgeColor = when {
+                        edge.isActive && edge.isExternal -> if (isHighlighted) DockerNetColors.PinkExternalSelected else DockerNetColors.PinkExternal
+                        edge.isActive -> if (isHighlighted) DockerNetColors.CyanInternalSelected else DockerNetColors.CyanInternal
+                        edge.isExternal -> if (isHighlighted) DockerNetColors.AmberAccentSelected else DockerNetColors.AmberAccent
+                        else -> if (isHighlighted) DockerNetColors.IndigoHistSelected else DockerNetColors.IndigoHist
+                    }
 
                     val dx = dstRect.center.x - srcRect.center.x
                     val dy = dstRect.center.y - srcRect.center.y
@@ -1018,17 +1020,20 @@ fun GraphScreen(
                     // Draw non-highlighted edges before nodes
                     routedEdges.filter { !it.isHighlighted }.forEach { re ->
                         val alpha = when {
-                            re.isDimmed -> 0.12f
-                            re.edge.isExternal && re.edge.isActive -> 0.48f
-                            re.edge.isExternal -> 0.28f
-                            re.edge.isActive -> 0.72f
-                            else -> 0.44f
+                            re.isDimmed -> 0.14f
+                            re.edge.isActive -> 1.0f
+                            else -> 0.76f
                         }
-                        val effect = if (re.edge.isActive) dashActive else dashHist
+                        val strokeWidth = if (re.edge.isActive) activeInternalStrokePx else histStrokePx
+                        val effect = when {
+                            !re.edge.isActive -> dashHist
+                            re.edge.isExternal -> dashActiveExternal
+                            else -> dashActiveInternal
+                        }
                         drawPath(
                             path = re.path,
                             color = re.color.copy(alpha = alpha),
-                            style = Stroke(width = normalStrokePx, cap = StrokeCap.Round, pathEffect = effect),
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, pathEffect = effect),
                         )
                         drawCircle(color = re.color.copy(alpha = alpha), radius = endpointRadius, center = re.start)
                         drawCircle(color = re.color.copy(alpha = alpha), radius = endpointRadius, center = re.end)
@@ -1036,14 +1041,18 @@ fun GraphScreen(
 
                     // Draw highlighted/incident edges
                     routedEdges.filter { it.isHighlighted }.forEach { re ->
-                        val effect = if (re.edge.isActive) dashActive else dashHist
+                        val effect = when {
+                            !re.edge.isActive -> dashHist
+                            re.edge.isExternal -> dashActiveExternal
+                            else -> dashActiveInternal
+                        }
                         drawPath(
                             path = re.path,
-                            color = re.color.copy(alpha = 0.95f),
+                            color = re.color,
                             style = Stroke(width = highlightStrokePx, cap = StrokeCap.Round, pathEffect = effect),
                         )
-                        drawCircle(color = re.color.copy(alpha = 0.95f), radius = endpointRadius * 1.25f, center = re.start)
-                        drawCircle(color = re.color.copy(alpha = 0.95f), radius = endpointRadius * 1.25f, center = re.end)
+                        drawCircle(color = re.color, radius = endpointRadius * 1.25f, center = re.start)
+                        drawCircle(color = re.color, radius = endpointRadius * 1.25f, center = re.end)
                     }
 
                     // Draw container & external nodes
@@ -1080,6 +1089,7 @@ fun GraphScreen(
                         )
 
                         val dotColor = when {
+                            box.isExternal && (!box.isActive || box.isPrivate) -> DockerNetColors.AmberAccent
                             box.isExternal -> DockerNetColors.PinkExternal
                             box.isActive -> DockerNetColors.EmeraldLive
                             else -> DockerNetColors.AmberAccent
@@ -1129,8 +1139,31 @@ fun GraphScreen(
                             (re.edge.isExternal && scale >= 1.05f)
                         if (!shouldShow || re.isDimmed) return@forEach
 
+                        val (pillBg, pillBorder, pillText) = when {
+                            re.edge.isActive && re.edge.isExternal -> Triple(
+                                DockerNetColors.LabelExternalBg,
+                                DockerNetColors.LabelExternalBorder,
+                                DockerNetColors.LabelExternalText,
+                            )
+                            re.edge.isActive -> Triple(
+                                DockerNetColors.LabelInternalBg,
+                                DockerNetColors.LabelInternalBorder,
+                                DockerNetColors.LabelInternalText,
+                            )
+                            re.edge.isExternal -> Triple(
+                                DockerNetColors.LabelHistExternalBg,
+                                DockerNetColors.LabelHistExternalBorder,
+                                DockerNetColors.LabelHistExternalText,
+                            )
+                            else -> Triple(
+                                DockerNetColors.LabelHistInternalBg,
+                                DockerNetColors.LabelHistInternalBorder,
+                                DockerNetColors.LabelHistInternalText,
+                            )
+                        }
+
                         val labelStyle = TextStyle(
-                            color = re.color,
+                            color = pillText,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
                             fontFamily = FontFamily.Monospace,
@@ -1158,13 +1191,13 @@ fun GraphScreen(
                         placedLabelRects.add(pillRect)
 
                         drawRoundRect(
-                            color = DockerNetColors.CanvasBg.copy(alpha = 0.92f),
+                            color = pillBg,
                             topLeft = pillRect.topLeft,
                             size = pillRect.size,
                             cornerRadius = labelCorner,
                         )
                         drawRoundRect(
-                            color = re.color.copy(alpha = 0.55f),
+                            color = pillBorder,
                             topLeft = pillRect.topLeft,
                             size = pillRect.size,
                             cornerRadius = labelCorner,

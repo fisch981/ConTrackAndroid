@@ -105,7 +105,14 @@ fun TrafficScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        BadgePill(age, if (edge.isActive) DockerNetColors.EmeraldLive else DockerNetColors.AmberAccent)
+                        BadgePill(
+                            age,
+                            when {
+                                edge.isActive -> DockerNetColors.EmeraldLive
+                                edge.isExternal -> DockerNetColors.AmberAccent
+                                else -> DockerNetColors.IndigoHist
+                            },
+                        )
                     }
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
