@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.0.6] - 2026-12-17
+
+### Deutsch
+- Umfangreiche Performance-Optimierung: Edge-Routing, Pfade, Text-Layouts und DAG-Geometrie im Graph gecacht, Viewport-Culling ergänzt, Filterung auf Dispatchers.Default ausgelagert, unnötigen WebSocket-Reconnect beim Zeitraum-Wechsel behoben und O(1)-Lookups in den Listen eingeführt.
+
+### English
+- Major performance optimization: memoized Graph edge routing, paths, text layouts, and DAG geometry, added viewport culling, moved filtering to Dispatchers.Default, prevented unnecessary WebSocket reconnects on history window change, and introduced O(1) lookups in list screens.
+
 ## [1.0.5] - 2026-12-17
 
 ### Deutsch

@@ -40,7 +40,7 @@ fun TrafficScreen(
     onFilterModeChange: (FilterMode) -> Unit,
     onInspect: (InspectorTarget) -> Unit,
 ) {
-    val containerNames = state.snapshot?.containers?.associate { it.id to it.name }.orEmpty()
+    val containerNames = state.filtered.containerNames
 
     Column(
         modifier = Modifier

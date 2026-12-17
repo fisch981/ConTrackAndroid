@@ -153,12 +153,12 @@ fun StacksScreen(
 
                 if (!isCollapsed) {
                     items(members, key = { "$groupName:${it.id}" }) { container ->
-                        val activeEdges = state.filtered.edges.filter { it.source == container.id || it.target == container.id }
+                        val (activeCount, histCount) = state.filtered.edgeCountsByNode[container.id] ?: (0 to 0)
                         val isMatch = container.id in state.filtered.searchMatchedIds
                         ContainerCardItem(
                             container = container,
-                            activeLinkCount = activeEdges.count { it.isActive },
-                            histLinkCount = activeEdges.count { !it.isActive },
+                            activeLinkCount = activeCount,
+                            histLinkCount = histCount,
                             isSearchMatch = isMatch,
                             onClick = { onInspect(InspectorTarget.Container(container)) },
                         )

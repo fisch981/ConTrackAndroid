@@ -6,6 +6,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -127,7 +128,7 @@ object TopologyWebSocketClient {
             ws.cancel()
             client.dispatcher.executorService.shutdown()
         }
-    }
+    }.conflate()
 
     suspend fun checkHealth(baseUrl: String, trustLocalTls: Boolean): Result<String> = withContext(Dispatchers.IO) {
         runCatching {

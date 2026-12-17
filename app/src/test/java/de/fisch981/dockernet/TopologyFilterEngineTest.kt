@@ -134,4 +134,57 @@ class TopologyFilterEngineTest {
         assertEquals(1, res.edges.size)
         assertEquals("e-traefik-sidereal", res.edges.first().id)
     }
+
+    @Test
+    fun edgeCountsByNodeAndStructureKeyAreConsistent() {
+        val snap = MockTopologyProvider.nextSnapshot()
+        val res1 = TopologyFilterEngine.filter(
+            snapshot = snap,
+            groupBy = GroupByMode.STACK,
+            filterMode = FilterMode.ALL,
+            historyWindow = HistoryWindow.MIN_5,
+            selectedPortProtos = emptySet(),
+            searchQuery = "",
+            selectedNodeIds = emptySet(),
+            isolateSelected = true,
+        )
+
+        // Verify O(1) edgeCountsByNode matches actual filtered edges
+        for (c in res1.containers) {
+            val expectedActive = res1.edges.count { it.isActive && (it.source == c.id || it.target == c.id) }
+            val expectedHist = res1.edges.count { !it.isActive && (it.source == c.id || it.target == c.id) }
+            assertEquals(expectedActive to expectedHist, res1.edgeCountsByNode[c.id])
+        }
+
+        // Changing volatile cpuPercent must NOT change structureKey
+        val modifiedSnap = snap.copy(
+            containers = snap.containers.map { c ->
+                c.copy(stats = c.stats.copy(cpuPercent = c.stats.cpuPercent + 12.3))
+            },
+        )
+        val res2 = TopologyFilterEngine.filter(
+            snapshot = modifiedSnap,
+            groupBy = GroupByMode.STACK,
+            filterMode = FilterMode.ALL,
+            historyWindow = HistoryWindow.MIN_5,
+            selectedPortProtos = emptySet(),
+            searchQuery = "",
+            selectedNodeIds = emptySet(),
+            isolateSelected = true,
+        )
+        assertEquals(res1.structureKey, res2.structureKey)
+
+        // Changing groupBy MUST change structureKey
+        val resNet = TopologyFilterEngine.filter(
+            snapshot = snap,
+            groupBy = GroupByMode.NETWORK,
+            filterMode = FilterMode.ALL,
+            historyWindow = HistoryWindow.MIN_5,
+            selectedPortProtos = emptySet(),
+            searchQuery = "",
+            selectedNodeIds = emptySet(),
+            isolateSelected = true,
+        )
+        assertFalse(res1.structureKey == resNet.structureKey)
+    }
 }

@@ -16,6 +16,7 @@ import de.fisch981.dockernet.data.TopologySnapshot
 import de.fisch981.dockernet.data.TopologyWebSocketClient
 import de.fisch981.dockernet.data.WellKnownPorts
 import de.fisch981.dockernet.data.WsStreamEvent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PortProtoOption(
     val key: String,
@@ -53,6 +55,9 @@ data class FilteredTopology(
     val availablePortProtos: List<PortProtoOption>,
     val searchMatchedIds: Set<String>,
     val groups: Map<String, List<ContainerNode>>,
+    val edgeCountsByNode: Map<String, Pair<Int, Int>> = emptyMap(),
+    val containerNames: Map<String, String> = emptyMap(),
+    val structureKey: Int = 0,
 )
 
 object TopologyFilterEngine {
@@ -237,6 +242,38 @@ object TopologyFilterEngine {
             .sortedWith(compareByDescending<Map.Entry<String, MutableList<ContainerNode>>> { it.value.size }.thenBy { it.key })
             .associate { it.key to it.value.sortedBy { c -> c.name } }
 
+        // 6. Precompute O(1) lookup maps and stable structureKey (excludes volatile cpuPercent/timestamp)
+        val activeCounts = HashMap<String, Int>(visibleContainers.size * 2)
+        val histCounts = HashMap<String, Int>(visibleContainers.size * 2)
+        for (e in edges) {
+            if (e.isActive) {
+                activeCounts[e.source] = (activeCounts[e.source] ?: 0) + 1
+                activeCounts[e.target] = (activeCounts[e.target] ?: 0) + 1
+            } else {
+                histCounts[e.source] = (histCounts[e.source] ?: 0) + 1
+                histCounts[e.target] = (histCounts[e.target] ?: 0) + 1
+            }
+        }
+        val edgeCountsByNode = HashMap<String, Pair<Int, Int>>(visibleContainers.size + visibleExternals.size)
+        for (c in visibleContainers) {
+            edgeCountsByNode[c.id] = (activeCounts[c.id] ?: 0) to (histCounts[c.id] ?: 0)
+        }
+        for (ext in visibleExternals) {
+            edgeCountsByNode[ext.id] = (activeCounts[ext.id] ?: 0) to (histCounts[ext.id] ?: 0)
+        }
+        val containerNames = visibleContainers.associate { it.id to it.name }
+
+        var sHash = groupBy.hashCode()
+        visibleContainers.asSequence().map { it.id }.sorted().forEach {
+            sHash = 31 * sHash + it.hashCode()
+        }
+        visibleExternals.asSequence().map { it.id }.sorted().forEach {
+            sHash = 31 * sHash + it.hashCode()
+        }
+        edges.asSequence().map { "${it.source}->${it.target}:${it.isExternal}" }.sorted().forEach {
+            sHash = 31 * sHash + it.hashCode()
+        }
+
         return FilteredTopology(
             containers = visibleContainers,
             externals = visibleExternals,
@@ -244,6 +281,9 @@ object TopologyFilterEngine {
             availablePortProtos = availablePortProtos,
             searchMatchedIds = searchMatchedIds,
             groups = sortedGroups,
+            edgeCountsByNode = edgeCountsByNode,
+            containerNames = containerNames,
+            structureKey = sHash,
         )
     }
 }
@@ -274,13 +314,19 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<TopologyUiState> = _uiState.asStateFlow()
 
     private var streamJob: Job? = null
+    private var recomputeJob: Job? = null
+    private var lastStreamConfig: Triple<String, Boolean, Boolean>? = null
 
     init {
         viewModelScope.launch {
             settingsRepo.settings.collectLatest { settings ->
                 val historyEnum = HistoryWindow.entries.firstOrNull { it.seconds == settings.defaultHistorySeconds } ?: HistoryWindow.MIN_5
                 _uiState.update { it.copy(settings = settings, historyWindow = historyEnum) }
-                restartStream(settings)
+                val streamConfig = Triple(settings.serverUrl, settings.trustLocalTls, settings.mockMode)
+                if (streamConfig != lastStreamConfig) {
+                    lastStreamConfig = streamConfig
+                    restartStream(settings)
+                }
             }
         }
     }
@@ -311,21 +357,28 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun applySnapshot(snapshot: TopologySnapshot, status: ConnectionStatus, error: String?) {
+    private suspend fun applySnapshot(snapshot: TopologySnapshot, status: ConnectionStatus, error: String?) {
+        val current = _uiState.value
+        if (current.paused && current.snapshot != null) {
+            _uiState.update { it.copy(connectionStatus = status, errorMessage = error) }
+            return
+        }
+        val filtered = withContext(Dispatchers.Default) {
+            TopologyFilterEngine.filter(
+                snapshot = snapshot,
+                groupBy = current.groupBy,
+                filterMode = current.filterMode,
+                historyWindow = current.historyWindow,
+                selectedPortProtos = current.selectedPortProtos,
+                searchQuery = current.searchQuery,
+                selectedNodeIds = current.selectedNodeIds,
+                isolateSelected = current.isolateSelected,
+            )
+        }
         _uiState.update { state ->
             if (state.paused && state.snapshot != null) {
                 state.copy(connectionStatus = status, errorMessage = error)
             } else {
-                val filtered = TopologyFilterEngine.filter(
-                    snapshot = snapshot,
-                    groupBy = state.groupBy,
-                    filterMode = state.filterMode,
-                    historyWindow = state.historyWindow,
-                    selectedPortProtos = state.selectedPortProtos,
-                    searchQuery = state.searchQuery,
-                    selectedNodeIds = state.selectedNodeIds,
-                    isolateSelected = state.isolateSelected,
-                )
                 state.copy(
                     snapshot = snapshot,
                     filtered = filtered,
@@ -337,10 +390,12 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun recompute() {
-        _uiState.update { state ->
-            val snap = state.snapshot ?: return@update state
-            state.copy(
-                filtered = TopologyFilterEngine.filter(
+        recomputeJob?.cancel()
+        recomputeJob = viewModelScope.launch {
+            val state = _uiState.value
+            val snap = state.snapshot ?: return@launch
+            val filtered = withContext(Dispatchers.Default) {
+                TopologyFilterEngine.filter(
                     snapshot = snap,
                     groupBy = state.groupBy,
                     filterMode = state.filterMode,
@@ -350,7 +405,8 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
                     selectedNodeIds = state.selectedNodeIds,
                     isolateSelected = state.isolateSelected,
                 )
-            )
+            }
+            _uiState.update { it.copy(filtered = filtered) }
         }
     }
 
