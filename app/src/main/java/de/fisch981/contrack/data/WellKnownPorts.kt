@@ -1,6 +1,7 @@
 package de.fisch981.contrack.data
 
 import java.time.Instant
+import java.time.OffsetDateTime
 
 object WellKnownPorts {
     private val portNames = mapOf(
@@ -46,7 +47,9 @@ object WellKnownPorts {
 
     fun parseIsoMillis(iso: String): Long? {
         if (iso.isBlank()) return null
-        return runCatching { Instant.parse(iso).toEpochMilli() }.getOrNull()
+        return runCatching { OffsetDateTime.parse(iso).toInstant().toEpochMilli() }
+            .recoverCatching { Instant.parse(iso).toEpochMilli() }
+            .getOrNull()
     }
 
     fun formatRelativeAge(iso: String, nowMs: Long = System.currentTimeMillis()): String {

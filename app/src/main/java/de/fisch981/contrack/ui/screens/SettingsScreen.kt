@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.fisch981.contrack.BuildConfig
+import de.fisch981.contrack.data.TopologyWebSocketClient
 import de.fisch981.contrack.ui.TopologyUiState
 import de.fisch981.contrack.ui.theme.ConTrackColors
 
@@ -43,6 +44,7 @@ fun SettingsScreen(
     onTestHealth: (String, Boolean) -> Unit,
 ) {
     var urlDraft by remember(state.settings.serverUrl) { mutableStateOf(state.settings.serverUrl) }
+    var urlError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -56,8 +58,13 @@ fun SettingsScreen(
 
         OutlinedTextField(
             value = urlDraft,
-            onValueChange = { urlDraft = it },
+            onValueChange = {
+                urlDraft = it
+                urlError = null
+            },
             label = { Text("ConTrack Server-URL") },
+            isError = urlError != null,
+            supportingText = urlError?.let { err -> { Text(err, color = ConTrackColors.RoseError, fontSize = 11.sp) } },
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = ConTrackColors.CyanInternal,
@@ -70,7 +77,14 @@ fun SettingsScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
-                onClick = { onSaveServerUrl(urlDraft) },
+                onClick = {
+                    if (TopologyWebSocketClient.isValidServerUrl(urlDraft)) {
+                        urlError = null
+                        onSaveServerUrl(urlDraft)
+                    } else {
+                        urlError = "Ungültige Server-URL (z. B. https://contrack.server1.lokal)"
+                    }
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = ConTrackColors.CyanInternal, contentColor = ConTrackColors.CanvasBg),
                 modifier = Modifier.weight(1f),
             ) {

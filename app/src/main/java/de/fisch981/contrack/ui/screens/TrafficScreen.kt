@@ -19,6 +19,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.fisch981.contrack.data.ConnectionEdge
 import de.fisch981.contrack.data.FilterMode
 import de.fisch981.contrack.data.WellKnownPorts
 import de.fisch981.contrack.ui.InspectorTarget
@@ -41,6 +43,13 @@ fun TrafficScreen(
     onInspect: (InspectorTarget) -> Unit,
 ) {
     val containerNames = state.filtered.containerNames
+    val sortedEdges = remember(state.filtered.edges) {
+        state.filtered.edges.sortedWith(
+            compareByDescending<ConnectionEdge> { it.isActive }
+                .thenByDescending { WellKnownPorts.parseIsoMillis(it.lastSeen) ?: 0L }
+                .thenBy { it.id }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -72,7 +81,7 @@ fun TrafficScreen(
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(state.filtered.edges, key = { it.id }) { edge ->
+            items(sortedEdges, key = { it.id }) { edge ->
                 val srcName = containerNames[edge.source] ?: edge.source
                 val dstName = if (edge.isExternal) edge.targetHostname ?: edge.targetIp else containerNames[edge.target] ?: edge.target
                 val svc = WellKnownPorts.getServiceName(edge.protocol, edge.targetPort)

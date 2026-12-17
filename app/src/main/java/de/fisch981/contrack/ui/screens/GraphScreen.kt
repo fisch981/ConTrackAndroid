@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,6 +123,12 @@ private data class EdgeSpec(
     val isHighlighted: Boolean,
     val isDimmed: Boolean,
     val label: String,
+)
+
+private data class EdgeLabelVisual(
+    val layoutResult: TextLayoutResult,
+    val bg: Color,
+    val border: Color,
 )
 
 private data class RoutedEdge(
@@ -740,7 +747,7 @@ fun GraphScreen(
         }
     }
 
-    val routedEdges = remember(layout, state.filtered.edges, highlightedNodeIds, focusedEdgeId, density) {
+    val routedEdges = remember(geometry, state.filtered.edges, highlightedNodeIds, focusedEdgeId, density) {
         with(density) {
             val cornerRadiusPx = 10.dp.toPx()
             val portStepPx = 5.dp.toPx()
@@ -752,8 +759,8 @@ fun GraphScreen(
             val hasHighlight = highlightedNodeIds.isNotEmpty() || focusedEdgeId != null
 
             val edgeSpecs = state.filtered.edges.mapIndexedNotNull { idx, edge ->
-                val srcRect = layout.boxes[edge.source]?.rect ?: return@mapIndexedNotNull null
-                val dstRect = layout.boxes[edge.target]?.rect ?: return@mapIndexedNotNull null
+                val srcRect = geometry.boxRects[edge.source] ?: return@mapIndexedNotNull null
+                val dstRect = geometry.boxRects[edge.target] ?: return@mapIndexedNotNull null
 
                 val incident = edge.source in highlightedNodeIds || edge.target in highlightedNodeIds
                 val isHighlighted = (focusedEdgeId != null && edge.id == focusedEdgeId) ||
@@ -812,11 +819,24 @@ fun GraphScreen(
                 }
             }
 
+            val outSlotIndex = HashMap<Int, Int>(edgeSpecs.size)
+            val outSlotSize = HashMap<Pair<String, HandleSide>, Int>(outSlots.size)
+            outSlots.forEach { (k, list) ->
+                outSlotSize[k] = list.size
+                list.forEachIndexed { idx, edgeIdx -> outSlotIndex[edgeIdx] = idx }
+            }
+            val inSlotIndex = HashMap<Int, Int>(edgeSpecs.size)
+            val inSlotSize = HashMap<Pair<String, HandleSide>, Int>(inSlots.size)
+            inSlots.forEach { (k, list) ->
+                inSlotSize[k] = list.size
+                list.forEachIndexed { idx, edgeIdx -> inSlotIndex[edgeIdx] = idx }
+            }
+
             val endpoints = edgeSpecs.associate { spec ->
-                val oList = outSlots[spec.edge.source to spec.srcSide].orEmpty()
-                val iList = inSlots[spec.edge.target to spec.dstSide].orEmpty()
-                val start = anchorPoint(spec.srcRect, spec.srcSide, oList.indexOf(spec.index).coerceAtLeast(0), oList.size.coerceAtLeast(1))
-                val end = anchorPoint(spec.dstRect, spec.dstSide, iList.indexOf(spec.index).coerceAtLeast(0), iList.size.coerceAtLeast(1))
+                val outKey = spec.edge.source to spec.srcSide
+                val inKey = spec.edge.target to spec.dstSide
+                val start = anchorPoint(spec.srcRect, spec.srcSide, outSlotIndex[spec.index] ?: 0, (outSlotSize[outKey] ?: 1).coerceAtLeast(1))
+                val end = anchorPoint(spec.dstRect, spec.dstSide, inSlotIndex[spec.index] ?: 0, (inSlotSize[inKey] ?: 1).coerceAtLeast(1))
                 spec.index to (start to end)
             }
 
@@ -859,12 +879,12 @@ fun GraphScreen(
 
                 val numTracks = trackEndYs.size.coerceAtLeast(1)
                 val corridorLeft = if (key == "ext") {
-                    layout.maxContainerRightPx + corridorMarginPx
+                    geometry.maxContainerRightPx + corridorMarginPx
                 } else {
                     specsInCorridor.maxOf { endpoints[it.index]!!.first.x } + corridorMarginPx
                 }
                 val corridorRight = if (key == "ext") {
-                    layout.extLeftPx - corridorMarginPx
+                    geometry.extLeftPx - corridorMarginPx
                 } else {
                     specsInCorridor.minOf { endpoints[it.index]!!.second.x } - corridorMarginPx
                 }
@@ -998,6 +1018,34 @@ fun GraphScreen(
         }
     }
 
+    val cachedEdgeLabels = remember(routedEdges, textMeasurer, density) {
+        with(density) {
+            val maxLabelWidthPx = 140.dp.toPx().toInt().coerceAtLeast(1)
+            val styleActiveExt = TextStyle(color = ConTrackColors.LabelExternalText, fontSize = 9.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+            val styleActiveInt = TextStyle(color = ConTrackColors.LabelInternalText, fontSize = 9.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+            val styleHistExt = TextStyle(color = ConTrackColors.LabelHistExternalText, fontSize = 9.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+            val styleHistInt = TextStyle(color = ConTrackColors.LabelHistInternalText, fontSize = 9.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace)
+
+            val ordered = routedEdges.sortedByDescending { it.isHighlighted }
+            ordered.map { re ->
+                val (bg, border, style) = when {
+                    re.edge.isActive && re.edge.isExternal -> Triple(ConTrackColors.LabelExternalBg, ConTrackColors.LabelExternalBorder, styleActiveExt)
+                    re.edge.isActive -> Triple(ConTrackColors.LabelInternalBg, ConTrackColors.LabelInternalBorder, styleActiveInt)
+                    re.edge.isExternal -> Triple(ConTrackColors.LabelHistExternalBg, ConTrackColors.LabelHistExternalBorder, styleHistExt)
+                    else -> Triple(ConTrackColors.LabelHistInternalBg, ConTrackColors.LabelHistInternalBorder, styleHistInt)
+                }
+                val measured = textMeasurer.measure(
+                    text = re.label,
+                    style = style,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = maxLabelWidthPx),
+                )
+                re to EdgeLabelVisual(measured, bg, border)
+            }
+        }
+    }
+
     val cachedDashEffects = remember(density) {
         with(density) {
             Triple(
@@ -1077,6 +1125,11 @@ fun GraphScreen(
                 .clipToBounds()
                 .background(ConTrackColors.CanvasBg),
         ) {
+            val latestLayout by rememberUpdatedState(layout)
+            val latestRoutedEdges by rememberUpdatedState(routedEdges)
+            val latestMultiSelect by rememberUpdatedState(state.multiSelectMode)
+            val latestOnToggleNodeSelect by rememberUpdatedState(onToggleNodeSelect)
+
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1090,20 +1143,23 @@ fun GraphScreen(
                             scale = newScale
                         }
                     }
-                    .pointerInput(layout, routedEdges, state.multiSelectMode) {
+                    .pointerInput(Unit) {
                         detectTapGestures { tapOffset ->
+                            val currentLayout = latestLayout
+                            val currentEdges = latestRoutedEdges
+                            val isMulti = latestMultiSelect
                             val world = Offset((tapOffset.x - pan.x) / scale, (tapOffset.y - pan.y) / scale)
-                            val hitBox = layout.boxes.values.firstOrNull { it.rect.contains(world) }
+                            val hitBox = currentLayout.boxes.values.firstOrNull { it.rect.contains(world) }
                             if (hitBox != null) {
                                 focusedEdgeId = null
-                                if (state.multiSelectMode) {
-                                    onToggleNodeSelect(hitBox.id)
+                                if (isMulti) {
+                                    latestOnToggleNodeSelect(hitBox.id)
                                 } else {
                                     focusedNodeId = if (focusedNodeId == hitBox.id) null else hitBox.id
                                 }
-                            } else if (!state.multiSelectMode) {
+                            } else if (!isMulti) {
                                 val hitThresholdWorld = with(density) { 18.dp.toPx() } / scale
-                                val hitEdge = routedEdges
+                                val hitEdge = currentEdges
                                     .asSequence()
                                     .filter { it.bounds.inflate(hitThresholdWorld).contains(world) }
                                     .map { it to distancePointToPolyline(world, it.points) }
@@ -1303,49 +1359,14 @@ fun GraphScreen(
 
                     // Draw collision-free edge label pills after nodes (only for visible midpoints)
                     val placedLabelRects = mutableListOf<Rect>()
-                    val orderedForLabels = routedEdges.sortedByDescending { it.isHighlighted }
-                    orderedForLabels.forEach { re ->
+                    val labelStroke = Stroke(width = labelBorderPx)
+                    cachedEdgeLabels.forEach { (re, visual) ->
                         val shouldShow = re.isHighlighted ||
                             (!re.edge.isExternal && scale >= 0.65f) ||
                             (re.edge.isExternal && scale >= 1.05f)
                         if (!shouldShow || re.isDimmed || !visibleWorldRect.contains(re.mid)) return@forEach
 
-                        val (pillBg, pillBorder, pillText) = when {
-                            re.edge.isActive && re.edge.isExternal -> Triple(
-                                ConTrackColors.LabelExternalBg,
-                                ConTrackColors.LabelExternalBorder,
-                                ConTrackColors.LabelExternalText,
-                            )
-                            re.edge.isActive -> Triple(
-                                ConTrackColors.LabelInternalBg,
-                                ConTrackColors.LabelInternalBorder,
-                                ConTrackColors.LabelInternalText,
-                            )
-                            re.edge.isExternal -> Triple(
-                                ConTrackColors.LabelHistExternalBg,
-                                ConTrackColors.LabelHistExternalBorder,
-                                ConTrackColors.LabelHistExternalText,
-                            )
-                            else -> Triple(
-                                ConTrackColors.LabelHistInternalBg,
-                                ConTrackColors.LabelHistInternalBorder,
-                                ConTrackColors.LabelHistInternalText,
-                            )
-                        }
-
-                        val labelStyle = TextStyle(
-                            color = pillText,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = FontFamily.Monospace,
-                        )
-                        val measured = textMeasurer.measure(
-                            text = re.label,
-                            style = labelStyle,
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 1,
-                            constraints = Constraints(maxWidth = maxLabelWidthPx.coerceAtLeast(1)),
-                        )
+                        val measured = visual.layoutResult
                         val pillW = measured.size.width + labelPadX * 2f
                         val pillH = measured.size.height + labelPadY * 2f
                         val pillRect = Rect(
@@ -1362,17 +1383,17 @@ fun GraphScreen(
                         placedLabelRects.add(pillRect)
 
                         drawRoundRect(
-                            color = pillBg,
+                            color = visual.bg,
                             topLeft = pillRect.topLeft,
                             size = pillRect.size,
                             cornerRadius = labelCorner,
                         )
                         drawRoundRect(
-                            color = pillBorder,
+                            color = visual.border,
                             topLeft = pillRect.topLeft,
                             size = pillRect.size,
                             cornerRadius = labelCorner,
-                            style = Stroke(width = labelBorderPx),
+                            style = labelStroke,
                         )
                         drawText(
                             textLayoutResult = measured,

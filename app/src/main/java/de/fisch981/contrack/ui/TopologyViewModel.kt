@@ -17,11 +17,14 @@ import de.fisch981.contrack.data.TopologyWebSocketClient
 import de.fisch981.contrack.data.WellKnownPorts
 import de.fisch981.contrack.data.WsStreamEvent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -247,9 +250,12 @@ object TopologyFilterEngine {
         var visibleExternals = if (filterMode == FilterMode.INTERNAL) {
             emptyList()
         } else {
+            val externalTargetsWithEdge = edges.asSequence()
+                .filter { it.isExternal && it.source in visibleContainerIds }
+                .mapTo(hashSetOf()) { it.target }
             effectiveSnapshot.externalNodes.filter { ext ->
                 if (isIsolating && ext.id !in selectedNodeIds) return@filter false
-                val hasRetainedEdge = edges.any { it.isExternal && it.target == ext.id && it.source in visibleContainerIds }
+                val hasRetainedEdge = ext.id in externalTargetsWithEdge
                 if (isIsolating || filterMode == FilterMode.ACTIVE || filterMode == FilterMode.EXTERNAL || hasPortFilter) {
                     hasRetainedEdge || (isIsolating && ext.id in selectedNodeIds)
                 } else {
@@ -400,27 +406,85 @@ data class TopologyUiState(
     val healthCheckRunning: Boolean = false,
 )
 
+private data class FilterParams(
+    val groupBy: GroupByMode = GroupByMode.STACK,
+    val filterMode: FilterMode = FilterMode.ALL,
+    val historyWindow: HistoryWindow = HistoryWindow.MIN_5,
+    val selectedPortProtos: Set<String> = emptySet(),
+    val searchQuery: String = "",
+    val selectedNodeIds: Set<String> = emptySet(),
+    val isolateSelected: Boolean = true,
+    val groupInternet: Boolean = false,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class TopologyViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsRepo = SettingsRepository(application)
     private val _uiState = MutableStateFlow(TopologyUiState())
     val uiState: StateFlow<TopologyUiState> = _uiState.asStateFlow()
 
+    private val rawSnapshotFlow = MutableStateFlow<TopologySnapshot?>(null)
+    private val filterParamsFlow = MutableStateFlow(FilterParams())
+    private val inForegroundFlow = MutableStateFlow(true)
+
     private var streamJob: Job? = null
-    private var recomputeJob: Job? = null
     private var lastStreamConfig: Triple<String, Boolean, Boolean>? = null
 
     init {
         viewModelScope.launch {
-            settingsRepo.settings.collectLatest { settings ->
-                val historyEnum = HistoryWindow.entries.firstOrNull { it.seconds == settings.defaultHistorySeconds } ?: HistoryWindow.MIN_5
-                _uiState.update { it.copy(settings = settings, historyWindow = historyEnum, groupInternet = settings.groupInternet) }
-                val streamConfig = Triple(settings.serverUrl, settings.trustLocalTls, settings.mockMode)
-                if (streamConfig != lastStreamConfig) {
-                    lastStreamConfig = streamConfig
-                    restartStream(settings)
+            combine(rawSnapshotFlow, filterParamsFlow) { snap, params -> snap to params }
+                .mapLatest { (snap, params) ->
+                    if (snap == null) {
+                        null
+                    } else {
+                        withContext(Dispatchers.Default) {
+                            snap to TopologyFilterEngine.filter(
+                                snapshot = snap,
+                                groupBy = params.groupBy,
+                                filterMode = params.filterMode,
+                                historyWindow = params.historyWindow,
+                                selectedPortProtos = params.selectedPortProtos,
+                                searchQuery = params.searchQuery,
+                                selectedNodeIds = params.selectedNodeIds,
+                                isolateSelected = params.isolateSelected,
+                                groupInternet = params.groupInternet,
+                            )
+                        }
+                    }
                 }
-            }
+                .collectLatest { result ->
+                    if (result != null) {
+                        val (snap, filtered) = result
+                        _uiState.update { it.copy(snapshot = snap, filtered = filtered) }
+                    }
+                }
         }
+
+        viewModelScope.launch {
+            combine(settingsRepo.settings, inForegroundFlow) { settings, fg -> settings to fg }
+                .collectLatest { (settings, inForeground) ->
+                    val historyEnum = HistoryWindow.entries.firstOrNull { it.seconds == settings.defaultHistorySeconds } ?: HistoryWindow.MIN_5
+                    _uiState.update { it.copy(settings = settings, historyWindow = historyEnum, groupInternet = settings.groupInternet) }
+                    filterParamsFlow.update {
+                        it.copy(historyWindow = historyEnum, groupInternet = settings.groupInternet)
+                    }
+                    if (!inForeground) {
+                        streamJob?.cancel()
+                        streamJob = null
+                        lastStreamConfig = null
+                    } else {
+                        val streamConfig = Triple(settings.serverUrl, settings.trustLocalTls, settings.mockMode)
+                        if (streamConfig != lastStreamConfig || streamJob?.isActive != true) {
+                            lastStreamConfig = streamConfig
+                            restartStream(settings)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        inForegroundFlow.value = inForeground
     }
 
     private fun restartStream(settings: AppSettings) {
@@ -449,105 +513,64 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private suspend fun applySnapshot(snapshot: TopologySnapshot, status: ConnectionStatus, error: String?) {
+    private fun applySnapshot(snapshot: TopologySnapshot, status: ConnectionStatus, error: String?) {
         val current = _uiState.value
-        if (current.paused && current.snapshot != null) {
+        if (current.paused && rawSnapshotFlow.value != null) {
             _uiState.update { it.copy(connectionStatus = status, errorMessage = error) }
             return
         }
-        val filtered = withContext(Dispatchers.Default) {
-            TopologyFilterEngine.filter(
-                snapshot = snapshot,
-                groupBy = current.groupBy,
-                filterMode = current.filterMode,
-                historyWindow = current.historyWindow,
-                selectedPortProtos = current.selectedPortProtos,
-                searchQuery = current.searchQuery,
-                selectedNodeIds = current.selectedNodeIds,
-                isolateSelected = current.isolateSelected,
-                groupInternet = current.groupInternet,
-            )
-        }
-        _uiState.update { state ->
-            if (state.paused && state.snapshot != null) {
-                state.copy(connectionStatus = status, errorMessage = error)
-            } else {
-                state.copy(
-                    snapshot = snapshot,
-                    filtered = filtered,
-                    connectionStatus = status,
-                    errorMessage = error,
-                )
-            }
-        }
-    }
-
-    private fun recompute() {
-        recomputeJob?.cancel()
-        recomputeJob = viewModelScope.launch {
-            val state = _uiState.value
-            val snap = state.snapshot ?: return@launch
-            val filtered = withContext(Dispatchers.Default) {
-                TopologyFilterEngine.filter(
-                    snapshot = snap,
-                    groupBy = state.groupBy,
-                    filterMode = state.filterMode,
-                    historyWindow = state.historyWindow,
-                    selectedPortProtos = state.selectedPortProtos,
-                    searchQuery = state.searchQuery,
-                    selectedNodeIds = state.selectedNodeIds,
-                    isolateSelected = state.isolateSelected,
-                    groupInternet = state.groupInternet,
-                )
-            }
-            _uiState.update { it.copy(filtered = filtered) }
-        }
+        rawSnapshotFlow.value = snapshot
+        _uiState.update { it.copy(connectionStatus = status, errorMessage = error) }
     }
 
     fun setGroupBy(mode: GroupByMode) {
         _uiState.update { it.copy(groupBy = mode) }
-        recompute()
+        filterParamsFlow.update { it.copy(groupBy = mode) }
     }
 
     fun setFilterMode(mode: FilterMode) {
         _uiState.update { it.copy(filterMode = mode) }
-        recompute()
+        filterParamsFlow.update { it.copy(filterMode = mode) }
     }
 
     fun setHistoryWindow(window: HistoryWindow) {
         _uiState.update { it.copy(historyWindow = window) }
-        recompute()
+        filterParamsFlow.update { it.copy(historyWindow = window) }
         viewModelScope.launch { settingsRepo.updateDefaultHistorySeconds(window.seconds) }
     }
 
     fun togglePortProto(key: String) {
+        var nextSet: Set<String> = emptySet()
         _uiState.update { state ->
             val next = state.selectedPortProtos.toMutableSet()
             if (!next.add(key)) next.remove(key)
+            nextSet = next
             state.copy(selectedPortProtos = next)
         }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedPortProtos = nextSet) }
     }
 
     fun selectProtocolOnly(proto: String) {
+        var nextKeys: Set<String> = emptySet()
         _uiState.update { state ->
             val keys = state.filtered.availablePortProtos
                 .filter { it.protocol.equals(proto, ignoreCase = true) }
                 .map { it.key }
                 .toSet()
+            nextKeys = keys
             state.copy(selectedPortProtos = keys)
         }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedPortProtos = nextKeys) }
     }
 
     fun clearPortProtos() {
         _uiState.update { it.copy(selectedPortProtos = emptySet()) }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedPortProtos = emptySet()) }
     }
 
     fun setSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        recompute()
+        filterParamsFlow.update { it.copy(searchQuery = query) }
     }
 
     fun togglePause() {
@@ -557,50 +580,58 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
     fun toggleGroupInternet() {
         val next = !_uiState.value.groupInternet
         _uiState.update { it.copy(groupInternet = next) }
-        recompute()
+        filterParamsFlow.update { it.copy(groupInternet = next) }
         viewModelScope.launch { settingsRepo.updateGroupInternet(next) }
     }
 
     fun toggleMultiSelectMode() {
+        var nextIds: Set<String> = emptySet()
         _uiState.update { state ->
             val nextMode = !state.multiSelectMode
+            nextIds = if (!nextMode) emptySet() else state.selectedNodeIds
             state.copy(
                 multiSelectMode = nextMode,
-                selectedNodeIds = if (!nextMode) emptySet() else state.selectedNodeIds,
+                selectedNodeIds = nextIds,
             )
         }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedNodeIds = nextIds) }
     }
 
     fun toggleNodeSelection(nodeId: String) {
+        var nextIds: Set<String> = emptySet()
+        var nextIsolate = false
         _uiState.update { state ->
             val next = state.selectedNodeIds.toMutableSet()
             if (!next.add(nodeId)) next.remove(nodeId)
-            state.copy(selectedNodeIds = next, isolateSelected = next.size >= 2)
+            nextIds = next
+            nextIsolate = next.size >= 2
+            state.copy(selectedNodeIds = next, isolateSelected = nextIsolate)
         }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedNodeIds = nextIds, isolateSelected = nextIsolate) }
     }
 
     fun toggleIsolateSelected() {
-        _uiState.update { it.copy(isolateSelected = !it.isolateSelected) }
-        recompute()
+        val next = !_uiState.value.isolateSelected
+        _uiState.update { it.copy(isolateSelected = next) }
+        filterParamsFlow.update { it.copy(isolateSelected = next) }
     }
 
     fun clearNodeSelection() {
         _uiState.update { it.copy(selectedNodeIds = emptySet(), multiSelectMode = false) }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedNodeIds = emptySet()) }
     }
 
     fun showNodesInGraph(nodeIds: Collection<String>) {
         val ids = nodeIds.toSet()
+        val isolate = ids.size >= 2
         _uiState.update {
             it.copy(
                 selectedNodeIds = ids,
-                isolateSelected = ids.size >= 2,
-                multiSelectMode = ids.size >= 2,
+                isolateSelected = isolate,
+                multiSelectMode = isolate,
             )
         }
-        recompute()
+        filterParamsFlow.update { it.copy(selectedNodeIds = ids, isolateSelected = isolate) }
     }
 
     fun inspect(target: InspectorTarget?) {

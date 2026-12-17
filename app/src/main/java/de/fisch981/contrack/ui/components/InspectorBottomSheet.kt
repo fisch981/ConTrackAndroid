@@ -64,13 +64,17 @@ fun InspectorBottomSheet(
         ) {
             when (target) {
                 is InspectorTarget.Container -> {
-                    val c = target.node
+                    val c = snapshot?.containers?.firstOrNull { it.id == target.node.id } ?: target.node
                     val relatedEdges = snapshot?.edges?.filter { it.source == c.id || it.target == c.id }.orEmpty()
                     val externalEdges = relatedEdges.filter { it.isExternal }
+                    val isRunning = c.state.equals("running", ignoreCase = true)
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(c.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ConTrackColors.TextPrimary)
-                        BadgePill(c.state.uppercase(), ConTrackColors.EmeraldLive)
+                        BadgePill(
+                            c.state.uppercase(),
+                            if (isRunning) ConTrackColors.EmeraldLive else ConTrackColors.AmberAccent,
+                        )
                     }
 
                     InfoCard {
@@ -171,7 +175,7 @@ fun InspectorBottomSheet(
                 }
 
                 is InspectorTarget.Edge -> {
-                    val e = target.edge
+                    val e = snapshot?.edges?.firstOrNull { it.id == target.edge.id } ?: target.edge
                     val srcName = containerNames[e.source] ?: e.source
                     val dstName = if (e.isExternal) e.targetHostname ?: e.targetIp else containerNames[e.target] ?: e.target
                     val svc = WellKnownPorts.getServiceName(e.protocol, e.targetPort)
@@ -226,7 +230,7 @@ fun InspectorBottomSheet(
                 }
 
                 is InspectorTarget.External -> {
-                    val ext = target.node
+                    val ext = snapshot?.externalNodes?.firstOrNull { it.id == target.node.id } ?: target.node
                     val callers = snapshot?.edges?.filter { it.target == ext.id }.orEmpty()
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

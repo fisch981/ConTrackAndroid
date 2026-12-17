@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.2.2] - 2026-12-17
+
+### Deutsch
+- Stabilität, Sicherheit & Performance optimiert (URL-Validierung, Android-8-13-Zeitstempel, Vordergrund-Stream, reaktiver Filter-Flow, Graph-Text-Caching und Live-Inspector).
+
+### English
+- Optimized stability, security & performance (URL validation, Android 8-13 timestamps, foreground-only stream, reactive filter flow, graph text caching, and live inspector).
+
 ## [1.2.1] - 2026-12-17
 
 ### Deutsch

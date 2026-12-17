@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -34,8 +35,24 @@ object TopologyWebSocketClient {
         coerceInputValues = true
     }
 
+    private val defaultClient: OkHttpClient by lazy { buildClient(trustLocalTls = false) }
+    private val trustLocalClient: OkHttpClient by lazy { buildClient(trustLocalTls = true) }
+
+    private fun getClient(trustLocalTls: Boolean): OkHttpClient =
+        if (trustLocalTls) trustLocalClient else defaultClient
+
+    fun isValidServerUrl(baseUrl: String): Boolean {
+        val cleaned = baseUrl.trim()
+        if (cleaned.isBlank()) return false
+        if ("://" in cleaned) {
+            val scheme = cleaned.substringBefore("://").lowercase()
+            if (scheme !in setOf("http", "https", "ws", "wss")) return false
+        }
+        return runCatching { toHealthUrl(cleaned).toHttpUrlOrNull() != null }.getOrDefault(false)
+    }
+
     @SuppressLint("CustomX509TrustManager", "TrustAllX509TrustManager")
-    fun buildClient(trustLocalTls: Boolean): OkHttpClient {
+    private fun buildClient(trustLocalTls: Boolean): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.SECONDS)
@@ -101,8 +118,15 @@ object TopologyWebSocketClient {
     }
 
     private fun openSingleSocket(baseUrl: String, trustLocalTls: Boolean): Flow<WsStreamEvent> = callbackFlow {
-        val client = buildClient(trustLocalTls)
-        val request = Request.Builder().url(toWebSocketUrl(baseUrl)).build()
+        val request = runCatching {
+            Request.Builder().url(toWebSocketUrl(baseUrl)).build()
+        }.getOrElse { err ->
+            trySend(WsStreamEvent.Disconnected(err.message ?: "Ungültige Server-URL"))
+            close()
+            awaitClose { }
+            return@callbackFlow
+        }
+        val client = getClient(trustLocalTls)
 
         val ws = client.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -126,24 +150,19 @@ object TopologyWebSocketClient {
 
         awaitClose {
             ws.cancel()
-            client.dispatcher.executorService.shutdown()
         }
     }.conflate()
 
     suspend fun checkHealth(baseUrl: String, trustLocalTls: Boolean): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val client = buildClient(trustLocalTls)
-            try {
-                val request = Request.Builder().url(toHealthUrl(baseUrl)).get().build()
-                client.newCall(request).execute().use { resp ->
-                    val body = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        error("HTTP ${resp.code}: $body")
-                    }
-                    body.ifBlank { "HTTP ${resp.code} OK" }
+            val client = getClient(trustLocalTls)
+            val request = Request.Builder().url(toHealthUrl(baseUrl)).get().build()
+            client.newCall(request).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    error("HTTP ${resp.code}: $body")
                 }
-            } finally {
-                client.dispatcher.executorService.shutdown()
+                body.ifBlank { "HTTP ${resp.code} OK" }
             }
         }
     }
