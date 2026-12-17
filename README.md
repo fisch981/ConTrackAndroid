@@ -2,7 +2,7 @@
 
 [Deutsch](#-deutsch) | [English](#-english)
 
-![Release](https://img.shields.io/github/v/release/fisch981/DockerNetAndroid?style=flat-square&color=00F0FF)
+![Release](https://img.shields.io/github/v/release/fisch981/ConTrackAndroid?style=flat-square&color=00F0FF)
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-00E676?style=flat-square)
 ![UI](https://img.shields.io/badge/Jetpack%20Compose-Material%203-818CF8?style=flat-square)
 
@@ -22,7 +22,7 @@
 
 ### 📥 Download & Installation
 Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den GitHub Releases bereit:
-- **[Neueste Version herunterladen](https://github.com/fisch981/DockerNetAndroid/releases/latest)**
+- **[Neueste Version herunterladen](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
 
 ### 🛠️ Entwicklung & Build
 ```powershell
@@ -46,7 +46,7 @@ Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den Gi
 
 ### 📥 Download & Installation
 The latest signed release APK (`DockerNet-release.apk`) is available on GitHub Releases:
-- **[Download Latest Release](https://github.com/fisch981/DockerNetAndroid/releases/latest)**
+- **[Download Latest Release](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
 
 ### 🛠️ Development & Build
 ```powershell
