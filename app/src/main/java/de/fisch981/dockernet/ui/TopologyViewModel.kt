@@ -413,7 +413,7 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             settingsRepo.settings.collectLatest { settings ->
                 val historyEnum = HistoryWindow.entries.firstOrNull { it.seconds == settings.defaultHistorySeconds } ?: HistoryWindow.MIN_5
-                _uiState.update { it.copy(settings = settings, historyWindow = historyEnum) }
+                _uiState.update { it.copy(settings = settings, historyWindow = historyEnum, groupInternet = settings.groupInternet) }
                 val streamConfig = Triple(settings.serverUrl, settings.trustLocalTls, settings.mockMode)
                 if (streamConfig != lastStreamConfig) {
                     lastStreamConfig = streamConfig
@@ -555,8 +555,10 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun toggleGroupInternet() {
-        _uiState.update { it.copy(groupInternet = !it.groupInternet) }
+        val next = !_uiState.value.groupInternet
+        _uiState.update { it.copy(groupInternet = next) }
         recompute()
+        viewModelScope.launch { settingsRepo.updateGroupInternet(next) }
     }
 
     fun toggleMultiSelectMode() {

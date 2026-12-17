@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.1.4] - 2026-12-17
+
+### Deutsch
+- Auswahl für 'Internet-Ziele bündeln' wird nun dauerhaft in den App-Einstellungen gespeichert und beim App-Start wiederhergestellt.
+
+### English
+- Persisted the 'Collapse internet targets' preference in DataStore so it is restored automatically on app start.
+
 ## [1.1.3] - 2026-12-17
 
 ### Deutsch

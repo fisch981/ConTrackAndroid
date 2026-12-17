@@ -18,6 +18,7 @@ data class AppSettings(
     val trustLocalTls: Boolean = true,
     val mockMode: Boolean = false,
     val defaultHistorySeconds: Long = 300L,
+    val groupInternet: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -26,6 +27,7 @@ class SettingsRepository(private val context: Context) {
         val TRUST_LOCAL_TLS = booleanPreferencesKey("trust_local_tls")
         val MOCK_MODE = booleanPreferencesKey("mock_mode")
         val DEFAULT_HISTORY_SECONDS = longPreferencesKey("default_history_seconds")
+        val GROUP_INTERNET = booleanPreferencesKey("group_internet")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -34,6 +36,7 @@ class SettingsRepository(private val context: Context) {
             trustLocalTls = prefs[Keys.TRUST_LOCAL_TLS] ?: true,
             mockMode = prefs[Keys.MOCK_MODE] ?: false,
             defaultHistorySeconds = prefs[Keys.DEFAULT_HISTORY_SECONDS] ?: 300L,
+            groupInternet = prefs[Keys.GROUP_INTERNET] ?: false,
         )
     }
 
@@ -51,5 +54,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateDefaultHistorySeconds(seconds: Long) {
         context.dataStore.edit { it[Keys.DEFAULT_HISTORY_SECONDS] = seconds }
+    }
+
+    suspend fun updateGroupInternet(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.GROUP_INTERNET] = enabled }
     }
 }
