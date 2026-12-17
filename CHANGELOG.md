@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.1.1] - 2026-12-17
+
+### Deutsch
+- Verbindungen im Graph sind jetzt direkt antippbar: fokussiert die gewählte Verbindung samt Start-/Ziel-Knoten und zeigt eine nicht-blockierende Fokus-Leiste mit Details-Button für das Verbindungs-Inspector-Sheet.
+
+### English
+- Connections in the Graph view can now be tapped directly: focuses the selected edge along with its source/target nodes and shows a non-blocking focus bar with a Details button to open the connection inspector sheet.
+
 ## [1.1.0] - 2026-12-17
 
 ### Deutsch

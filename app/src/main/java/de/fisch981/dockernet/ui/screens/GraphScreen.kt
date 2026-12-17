@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -126,6 +127,7 @@ private data class EdgeSpec(
 private data class RoutedEdge(
     val edge: ConnectionEdge,
     val path: Path,
+    val points: List<Offset>,
     val bounds: Rect,
     val start: Offset,
     val end: Offset,
@@ -135,6 +137,28 @@ private data class RoutedEdge(
     val isDimmed: Boolean,
     val label: String,
 )
+
+private fun distancePointToSegment(p: Offset, a: Offset, b: Offset): Float {
+    val abX = b.x - a.x
+    val abY = b.y - a.y
+    val lenSq = abX * abX + abY * abY
+    if (lenSq <= 0.0001f) return hypot(p.x - a.x, p.y - a.y)
+    val t = (((p.x - a.x) * abX + (p.y - a.y) * abY) / lenSq).coerceIn(0f, 1f)
+    val projX = a.x + t * abX
+    val projY = a.y + t * abY
+    return hypot(p.x - projX, p.y - projY)
+}
+
+private fun distancePointToPolyline(p: Offset, points: List<Offset>): Float {
+    if (points.isEmpty()) return Float.MAX_VALUE
+    if (points.size == 1) return hypot(p.x - points[0].x, p.y - points[0].y)
+    var best = Float.MAX_VALUE
+    for (i in 0 until points.size - 1) {
+        val d = distancePointToSegment(p, points[i], points[i + 1])
+        if (d < best) best = d
+    }
+    return best
+}
 
 private data class LayerAssignment(
     val layers: Map<String, Int>,
@@ -319,6 +343,7 @@ private fun buildRoundedOrthogonalPath(
 fun GraphScreen(
     state: TopologyUiState,
     onGroupByChange: (GroupByMode) -> Unit,
+    onToggleGroupInternet: () -> Unit,
     onToggleMultiSelect: () -> Unit,
     onToggleNodeSelect: (String) -> Unit,
     onToggleIsolate: () -> Unit,
@@ -334,6 +359,7 @@ fun GraphScreen(
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var hasAutoFitted by remember { mutableStateOf(false) }
     var focusedNodeId by remember { mutableStateOf<String?>(null) }
+    var focusedEdgeId by remember { mutableStateOf<String?>(null) }
 
     val geometry = remember(state.filtered.structureKey, state.groupBy, density) {
         with(density) {
@@ -691,7 +717,7 @@ fun GraphScreen(
         }
     }
 
-    LaunchedEffect(state.groupBy) {
+    LaunchedEffect(state.groupBy, state.groupInternet) {
         if (hasAutoFitted && canvasSize.width > 0 && !layout.bounds.isEmpty) {
             fitToScreen()
         }
@@ -709,7 +735,13 @@ fun GraphScreen(
         }
     }
 
-    val routedEdges = remember(layout, state.filtered.edges, highlightedNodeIds, density) {
+    LaunchedEffect(state.filtered.edges) {
+        if (focusedEdgeId != null && state.filtered.edges.none { it.id == focusedEdgeId }) {
+            focusedEdgeId = null
+        }
+    }
+
+    val routedEdges = remember(layout, state.filtered.edges, highlightedNodeIds, focusedEdgeId, density) {
         with(density) {
             val cornerRadiusPx = 10.dp.toPx()
             val portStepPx = 5.dp.toPx()
@@ -718,15 +750,16 @@ fun GraphScreen(
             val topDetourBasePx = 20.dp.toPx()
             val topDetourStepPx = 12.dp.toPx()
             val corridorMarginPx = 14.dp.toPx()
-            val hasHighlight = highlightedNodeIds.isNotEmpty()
+            val hasHighlight = highlightedNodeIds.isNotEmpty() || focusedEdgeId != null
 
             val edgeSpecs = state.filtered.edges.mapIndexedNotNull { idx, edge ->
                 val srcRect = layout.boxes[edge.source]?.rect ?: return@mapIndexedNotNull null
                 val dstRect = layout.boxes[edge.target]?.rect ?: return@mapIndexedNotNull null
 
                 val incident = edge.source in highlightedNodeIds || edge.target in highlightedNodeIds
-                val isHighlighted = hasHighlight && incident
-                val isDimmed = hasHighlight && !incident
+                val isHighlighted = (focusedEdgeId != null && edge.id == focusedEdgeId) ||
+                    (highlightedNodeIds.isNotEmpty() && incident)
+                val isDimmed = hasHighlight && !isHighlighted
 
                 val edgeColor = when {
                     edge.isActive && edge.isExternal -> if (isHighlighted) DockerNetColors.PinkExternalSelected else DockerNetColors.PinkExternal
@@ -875,6 +908,7 @@ fun GraphScreen(
                 RoutedEdge(
                     edge = spec.edge,
                     path = path,
+                    points = points,
                     bounds = Rect(bMinX, bMinY, bMaxX, bMaxY),
                     start = start,
                     end = end,
@@ -1055,18 +1089,39 @@ fun GraphScreen(
                             scale = newScale
                         }
                     }
-                    .pointerInput(layout, state.multiSelectMode) {
+                    .pointerInput(layout, routedEdges, state.multiSelectMode) {
                         detectTapGestures { tapOffset ->
                             val world = Offset((tapOffset.x - pan.x) / scale, (tapOffset.y - pan.y) / scale)
                             val hitBox = layout.boxes.values.firstOrNull { it.rect.contains(world) }
                             if (hitBox != null) {
+                                focusedEdgeId = null
                                 if (state.multiSelectMode) {
                                     onToggleNodeSelect(hitBox.id)
                                 } else {
                                     focusedNodeId = if (focusedNodeId == hitBox.id) null else hitBox.id
                                 }
+                            } else if (!state.multiSelectMode) {
+                                val hitThresholdWorld = with(density) { 18.dp.toPx() } / scale
+                                val hitEdge = routedEdges
+                                    .asSequence()
+                                    .filter { it.bounds.inflate(hitThresholdWorld).contains(world) }
+                                    .map { it to distancePointToPolyline(world, it.points) }
+                                    .filter { (_, dist) -> dist <= hitThresholdWorld }
+                                    .minWithOrNull(
+                                        compareBy<Pair<RoutedEdge, Float>> { (_, dist) -> dist }
+                                            .thenByDescending { (re, _) -> re.isHighlighted }
+                                    )?.first
+
+                                if (hitEdge != null) {
+                                    focusedNodeId = null
+                                    focusedEdgeId = if (focusedEdgeId == hitEdge.edge.id) null else hitEdge.edge.id
+                                } else {
+                                    focusedNodeId = null
+                                    focusedEdgeId = null
+                                }
                             } else {
                                 focusedNodeId = null
+                                focusedEdgeId = null
                             }
                         }
                     },
@@ -1185,7 +1240,7 @@ fun GraphScreen(
                         val isFocused = box.id == focusedNodeId
                         val dimmed = (isIsolating && !isSelected) ||
                             (hasSearch && !isSearchMatch) ||
-                            (focusedNodeId != null && !isFocused && box.id !in incidentNodeIds)
+                            ((focusedNodeId != null || focusedEdgeId != null) && !isFocused && box.id !in incidentNodeIds)
                         val alpha = if (dimmed) 0.22f else 1f
 
                         val borderColor = when {
@@ -1359,8 +1414,9 @@ fun GraphScreen(
                 }
             }
 
-            // Non-blocking focused node card docked cleanly at BottomCenter
+            // Non-blocking focused node or edge card docked cleanly at BottomCenter
             val focusedBox = focusedNodeId?.let { layout.boxes[it] }
+            val focusedEdge = focusedEdgeId?.let { eid -> state.filtered.edges.firstOrNull { it.id == eid } }
             if (focusedBox != null && !state.multiSelectMode) {
                 val linkCount = state.filtered.edges.count { it.source == focusedBox.id || it.target == focusedBox.id }
                 Row(
@@ -1425,6 +1481,77 @@ fun GraphScreen(
                             .clickable { focusedNodeId = null },
                     )
                 }
+            } else if (focusedEdge != null && !state.multiSelectMode) {
+                val srcName = state.filtered.containerNames[focusedEdge.source] ?: focusedEdge.source
+                val dstName = if (focusedEdge.isExternal) {
+                    focusedEdge.targetHostname ?: focusedEdge.targetIp
+                } else {
+                    state.filtered.containerNames[focusedEdge.target] ?: focusedEdge.target
+                }
+                val svc = WellKnownPorts.getServiceName(focusedEdge.protocol, focusedEdge.targetPort)
+                val svcSuffix = if (svc != null) " ($svc)" else ""
+                val edgeAccent = when {
+                    focusedEdge.isActive && focusedEdge.isExternal -> DockerNetColors.PinkExternal
+                    focusedEdge.isActive -> DockerNetColors.CyanInternal
+                    focusedEdge.isExternal -> DockerNetColors.AmberAccent
+                    else -> DockerNetColors.IndigoHist
+                }
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DockerNetColors.Surface.copy(alpha = 0.96f))
+                        .border(1.dp, edgeAccent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$srcName → $dstName",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            color = DockerNetColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${focusedEdge.protocol.uppercase()} :${focusedEdge.targetPort}$svcSuffix • ${if (focusedEdge.isActive) "Aktiv" else "Historisch"}",
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = edgeAccent,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(edgeAccent.copy(alpha = 0.2f))
+                            .clickable { onInspect(InspectorTarget.Edge(focusedEdge)) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = edgeAccent,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text("Details", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = edgeAccent)
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Auswahl aufheben",
+                        tint = DockerNetColors.TextSecondary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { focusedEdgeId = null },
+                    )
+                }
             }
         }
 
@@ -1444,8 +1571,15 @@ fun GraphScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GraphToolbarButton(
+                icon = Icons.Default.Public,
+                label = "Internet",
+                active = state.groupInternet,
+                onClick = onToggleGroupInternet,
+                modifier = Modifier.weight(1f),
+            )
+            GraphToolbarButton(
                 icon = Icons.Default.Layers,
-                label = "Mehrfachauswahl",
+                label = "Auswahl",
                 active = state.multiSelectMode,
                 onClick = onToggleMultiSelect,
                 modifier = Modifier.weight(1f),

@@ -61,6 +61,95 @@ data class FilteredTopology(
 )
 
 object TopologyFilterEngine {
+    const val INTERNET_NODE_ID = "ext:internet"
+
+    fun collapseInternetTargets(snapshot: TopologySnapshot): TopologySnapshot {
+        val internetExts = mutableListOf<ExternalNode>()
+        val lanExts = mutableListOf<ExternalNode>()
+        val internetExtIds = hashSetOf<String>()
+
+        for (ext in snapshot.externalNodes) {
+            if (ext.isPrivate) {
+                lanExts.add(ext)
+            } else {
+                internetExts.add(ext)
+                internetExtIds.add(ext.id)
+            }
+        }
+
+        if (internetExts.isEmpty()) return snapshot
+
+        val portSet = linkedSetOf<Int>()
+        var totalConnections = 0
+        var anyActive = false
+        var latestSeen = ""
+
+        for (ext in internetExts) {
+            portSet.addAll(ext.ports)
+            totalConnections += ext.connectionCount
+            if (ext.isActive) anyActive = true
+            if (ext.lastSeen.isNotEmpty() && (latestSeen.isEmpty() || ext.lastSeen > latestSeen)) {
+                latestSeen = ext.lastSeen
+            }
+        }
+
+        val aggregatedInternetNode = ExternalNode(
+            id = INTERNET_NODE_ID,
+            ip = "${internetExts.size} ${if (internetExts.size == 1) "Ziel" else "Ziele"}",
+            hostname = "Internet",
+            isPrivate = false,
+            ports = portSet.sorted(),
+            connectionCount = totalConnections,
+            isActive = anyActive,
+            lastSeen = latestSeen,
+        )
+
+        val nonInternetEdges = mutableListOf<ConnectionEdge>()
+        val aggEdgeMap = linkedMapOf<String, ConnectionEdge>()
+
+        for (edge in snapshot.edges) {
+            if (!edge.isExternal || edge.target !in internetExtIds) {
+                nonInternetEdges.add(edge)
+                continue
+            }
+
+            val key = "${edge.source}|${edge.protocol}|${edge.targetPort}"
+            val existing = aggEdgeMap[key]
+            if (existing == null) {
+                aggEdgeMap[key] = edge.copy(
+                    id = "${edge.source.take(12)}->$INTERNET_NODE_ID:${edge.targetPort}/${edge.protocol}",
+                    target = INTERNET_NODE_ID,
+                    targetIp = "Internet",
+                    targetHostname = "Internet",
+                )
+            } else {
+                val mergedActive = existing.isActive || edge.isActive
+                val firstSeen = when {
+                    existing.firstSeen.isNotEmpty() && edge.firstSeen.isNotEmpty() ->
+                        minOf(existing.firstSeen, edge.firstSeen)
+                    else -> existing.firstSeen.ifEmpty { edge.firstSeen }
+                }
+                val lastSeen = when {
+                    existing.lastSeen.isNotEmpty() && edge.lastSeen.isNotEmpty() ->
+                        maxOf(existing.lastSeen, edge.lastSeen)
+                    else -> existing.lastSeen.ifEmpty { edge.lastSeen }
+                }
+                aggEdgeMap[key] = existing.copy(
+                    count = existing.count + edge.count,
+                    isActive = mergedActive,
+                    state = if (mergedActive) "ESTABLISHED" else existing.state,
+                    firstSeen = firstSeen,
+                    lastSeen = lastSeen,
+                )
+            }
+        }
+
+        return snapshot.copy(
+            externalNodes = lanExts + aggregatedInternetNode,
+            edges = nonInternetEdges + aggEdgeMap.values,
+        )
+    }
+
     fun getImageGroup(image: String): String {
         val withoutTag = image.substringBefore(":")
         val parts = withoutTag.split("/")
@@ -83,13 +172,15 @@ object TopologyFilterEngine {
         searchQuery: String,
         selectedNodeIds: Set<String>,
         isolateSelected: Boolean,
+        groupInternet: Boolean = false,
     ): FilteredTopology {
-        val snapshotNowMs = WellKnownPorts.parseIsoMillis(snapshot.timestamp) ?: System.currentTimeMillis()
+        val effectiveSnapshot = if (groupInternet) collapseInternetTargets(snapshot) else snapshot
+        val snapshotNowMs = WellKnownPorts.parseIsoMillis(effectiveSnapshot.timestamp) ?: System.currentTimeMillis()
         val query = searchQuery.trim().lowercase()
 
         // Available ports from all snapshot edges (active + historical)
         val portMap = linkedMapOf<String, PortProtoOption>()
-        for (edge in snapshot.edges) {
+        for (edge in effectiveSnapshot.edges) {
             val proto = edge.protocol.lowercase()
             val key = "$proto:${edge.targetPort}"
             val existing = portMap[key]
@@ -114,7 +205,7 @@ object TopologyFilterEngine {
         )
 
         // 1. Filter edges by history window, direction & port/protocol
-        var edges = snapshot.edges.filter { e ->
+        var edges = effectiveSnapshot.edges.filter { e ->
             if (e.isActive) true
             else if (historyWindow.seconds <= 0L) false
             else {
@@ -144,7 +235,7 @@ object TopologyFilterEngine {
         val hasPortFilter = selectedPortProtos.isNotEmpty()
         val isIsolating = isolateSelected && selectedNodeIds.size >= 2
 
-        var visibleContainers = snapshot.containers.filter { c ->
+        var visibleContainers = effectiveSnapshot.containers.filter { c ->
             when {
                 isIsolating -> c.id in selectedNodeIds
                 filterMode == FilterMode.ACTIVE || filterMode == FilterMode.INTERNAL || filterMode == FilterMode.EXTERNAL || hasPortFilter -> c.id in activeContainerIds
@@ -156,7 +247,7 @@ object TopologyFilterEngine {
         var visibleExternals = if (filterMode == FilterMode.INTERNAL) {
             emptyList()
         } else {
-            snapshot.externalNodes.filter { ext ->
+            effectiveSnapshot.externalNodes.filter { ext ->
                 if (isIsolating && ext.id !in selectedNodeIds) return@filter false
                 val hasRetainedEdge = edges.any { it.isExternal && it.target == ext.id && it.source in visibleContainerIds }
                 if (isIsolating || filterMode == FilterMode.ACTIVE || filterMode == FilterMode.EXTERNAL || hasPortFilter) {
@@ -299,6 +390,7 @@ data class TopologyUiState(
     val historyWindow: HistoryWindow = HistoryWindow.MIN_5,
     val selectedPortProtos: Set<String> = emptySet(),
     val searchQuery: String = "",
+    val groupInternet: Boolean = false,
     val selectedNodeIds: Set<String> = emptySet(),
     val isolateSelected: Boolean = true,
     val multiSelectMode: Boolean = false,
@@ -373,6 +465,7 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
                 searchQuery = current.searchQuery,
                 selectedNodeIds = current.selectedNodeIds,
                 isolateSelected = current.isolateSelected,
+                groupInternet = current.groupInternet,
             )
         }
         _uiState.update { state ->
@@ -404,6 +497,7 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
                     searchQuery = state.searchQuery,
                     selectedNodeIds = state.selectedNodeIds,
                     isolateSelected = state.isolateSelected,
+                    groupInternet = state.groupInternet,
                 )
             }
             _uiState.update { it.copy(filtered = filtered) }
@@ -458,6 +552,11 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
 
     fun togglePause() {
         _uiState.update { it.copy(paused = !it.paused) }
+    }
+
+    fun toggleGroupInternet() {
+        _uiState.update { it.copy(groupInternet = !it.groupInternet) }
+        recompute()
     }
 
     fun toggleMultiSelectMode() {

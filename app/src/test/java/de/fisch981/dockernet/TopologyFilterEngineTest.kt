@@ -187,4 +187,26 @@ class TopologyFilterEngineTest {
         )
         assertFalse(res1.structureKey == resNet.structureKey)
     }
+
+    @Test
+    fun groupInternetCollapsesPublicTargetsAndKeepsLanSeparate() {
+        val snap = MockTopologyProvider.nextSnapshot()
+        val res = TopologyFilterEngine.filter(
+            snapshot = snap,
+            groupBy = GroupByMode.STACK,
+            filterMode = FilterMode.ALL,
+            historyWindow = HistoryWindow.HOUR_24,
+            selectedPortProtos = emptySet(),
+            searchQuery = "",
+            selectedNodeIds = emptySet(),
+            isolateSelected = true,
+            groupInternet = true,
+        )
+        val internetNode = res.externals.firstOrNull { it.id == TopologyFilterEngine.INTERNET_NODE_ID }
+        assertTrue(internetNode != null)
+        assertEquals("Internet", internetNode?.hostname)
+        assertTrue(res.externals.filter { !it.isPrivate }.size == 1)
+        assertTrue(res.externals.any { it.isPrivate })
+        assertTrue(res.edges.any { it.isExternal && it.target == TopologyFilterEngine.INTERNET_NODE_ID })
+    }
 }

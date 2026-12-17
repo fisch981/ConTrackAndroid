@@ -185,6 +185,7 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                 1 -> GraphScreen(
                     state = state,
                     onGroupByChange = vm::setGroupBy,
+                    onToggleGroupInternet = vm::toggleGroupInternet,
                     onToggleMultiSelect = vm::toggleMultiSelectMode,
                     onToggleNodeSelect = vm::toggleNodeSelection,
                     onToggleIsolate = vm::toggleIsolateSelected,
