@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.ui.screens
+package de.fisch981.contrack.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -58,18 +58,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.fisch981.dockernet.data.BlockedAttempt
-import de.fisch981.dockernet.data.ContainerBlockedCounter
-import de.fisch981.dockernet.data.CrossNetworkPair
-import de.fisch981.dockernet.data.HistoryWindow
-import de.fisch981.dockernet.data.NetworkAuditEngine
-import de.fisch981.dockernet.data.NetworkAuditReport
-import de.fisch981.dockernet.data.NetworkAuditResult
-import de.fisch981.dockernet.data.NetworkIsolationStatus
-import de.fisch981.dockernet.data.WellKnownPorts
-import de.fisch981.dockernet.ui.TopologyUiState
-import de.fisch981.dockernet.ui.components.BadgePill
-import de.fisch981.dockernet.ui.theme.DockerNetColors
+import de.fisch981.contrack.data.BlockedAttempt
+import de.fisch981.contrack.data.ContainerBlockedCounter
+import de.fisch981.contrack.data.CrossNetworkPair
+import de.fisch981.contrack.data.HistoryWindow
+import de.fisch981.contrack.data.NetworkAuditEngine
+import de.fisch981.contrack.data.NetworkAuditReport
+import de.fisch981.contrack.data.NetworkAuditResult
+import de.fisch981.contrack.data.NetworkIsolationStatus
+import de.fisch981.contrack.data.WellKnownPorts
+import de.fisch981.contrack.ui.TopologyUiState
+import de.fisch981.contrack.ui.components.BadgePill
+import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -130,13 +130,13 @@ fun NetworkAuditScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DockerNetColors.CanvasBg),
+            .background(ConTrackColors.CanvasBg),
     ) {
         // Compact Mobile Header + Audit Window Selector
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DockerNetColors.Surface)
+                .background(ConTrackColors.Surface)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -146,12 +146,12 @@ fun NetworkAuditScreen(
                     text = "Netzwerk- & Isolations-Audit",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DockerNetColors.TextPrimary,
+                    color = ConTrackColors.TextPrimary,
                 )
                 Text(
                     text = "Verlaufsdaten & Isolations-Analyse",
                     fontSize = 11.sp,
-                    color = DockerNetColors.TextSecondary,
+                    color = ConTrackColors.TextSecondary,
                 )
             }
 
@@ -159,8 +159,8 @@ fun NetworkAuditScreen(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(DockerNetColors.Card)
-                        .border(1.dp, DockerNetColors.Border, RoundedCornerShape(8.dp))
+                        .background(ConTrackColors.Card)
+                        .border(1.dp, ConTrackColors.Border, RoundedCornerShape(8.dp))
                         .clickable { windowMenuOpen = true }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -169,19 +169,19 @@ fun NetworkAuditScreen(
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = DockerNetColors.AmberAccent,
+                        tint = ConTrackColors.AmberAccent,
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = auditWindow.label,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = DockerNetColors.TextPrimary,
+                        color = ConTrackColors.TextPrimary,
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
                         contentDescription = "Zeitraum wählen",
-                        tint = DockerNetColors.TextSecondary,
+                        tint = ConTrackColors.TextSecondary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -189,7 +189,7 @@ fun NetworkAuditScreen(
                 DropdownMenu(
                     expanded = windowMenuOpen,
                     onDismissRequest = { windowMenuOpen = false },
-                    modifier = Modifier.background(DockerNetColors.Surface),
+                    modifier = Modifier.background(ConTrackColors.Surface),
                 ) {
                     HistoryWindow.entries.forEach { hw ->
                         DropdownMenuItem(
@@ -197,7 +197,7 @@ fun NetworkAuditScreen(
                                 Text(
                                     text = hw.label,
                                     fontSize = 13.sp,
-                                    color = if (hw == auditWindow) DockerNetColors.CyanInternal else DockerNetColors.TextPrimary,
+                                    color = if (hw == auditWindow) ConTrackColors.CyanInternal else ConTrackColors.TextPrimary,
                                     fontWeight = if (hw == auditWindow) FontWeight.Bold else FontWeight.Normal,
                                 )
                             },
@@ -215,7 +215,7 @@ fun NetworkAuditScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DockerNetColors.Surface.copy(alpha = 0.7f))
+                .background(ConTrackColors.Surface.copy(alpha = 0.7f))
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -224,7 +224,7 @@ fun NetworkAuditScreen(
                 icon = Icons.Default.Hub,
                 label = "Netze",
                 value = "${auditResult.reports.size}",
-                accent = DockerNetColors.TextPrimary,
+                accent = ConTrackColors.TextPrimary,
                 selected = activeTab == AuditSubTab.ISOLATION && statusFilter == AuditStatusFilter.ALL,
                 onClick = {
                     activeTab = AuditSubTab.ISOLATION
@@ -235,7 +235,7 @@ fun NetworkAuditScreen(
                 icon = Icons.Default.Shield,
                 label = "Isolierbar",
                 value = "$isolatableCount",
-                accent = DockerNetColors.CyanInternal,
+                accent = ConTrackColors.CyanInternal,
                 selected = activeTab == AuditSubTab.ISOLATION && statusFilter == AuditStatusFilter.ISOLATABLE,
                 onClick = {
                     activeTab = AuditSubTab.ISOLATION
@@ -246,7 +246,7 @@ fun NetworkAuditScreen(
                 icon = Icons.Default.CheckCircle,
                 label = "Internal",
                 value = "$alreadyInternalCount",
-                accent = DockerNetColors.EmeraldLive,
+                accent = ConTrackColors.EmeraldLive,
                 selected = activeTab == AuditSubTab.ISOLATION && statusFilter == AuditStatusFilter.ALREADY_INTERNAL,
                 onClick = {
                     activeTab = AuditSubTab.ISOLATION
@@ -257,7 +257,7 @@ fun NetworkAuditScreen(
                 icon = Icons.Default.SwapHoriz,
                 label = "Paare",
                 value = if (externalTrafficCount > 0) "${auditResult.pairs.size} (${externalTrafficCount} ext)" else "${auditResult.pairs.size}",
-                accent = DockerNetColors.PinkExternal,
+                accent = ConTrackColors.PinkExternal,
                 selected = activeTab == AuditSubTab.PAIRS,
                 onClick = { activeTab = AuditSubTab.PAIRS },
             )
@@ -265,7 +265,7 @@ fun NetworkAuditScreen(
                 icon = Icons.Default.Block,
                 label = "Blockiert",
                 value = "$blockedItemCount",
-                accent = if (blockedItemCount > 0) DockerNetColors.AmberAccent else DockerNetColors.TextSecondary,
+                accent = if (blockedItemCount > 0) ConTrackColors.AmberAccent else ConTrackColors.TextSecondary,
                 selected = activeTab == AuditSubTab.BLOCKED,
                 onClick = { activeTab = AuditSubTab.BLOCKED },
             )
@@ -275,7 +275,7 @@ fun NetworkAuditScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(DockerNetColors.Border),
+                .background(ConTrackColors.Border),
         )
 
         // Scrollable Audit Body
@@ -328,8 +328,8 @@ fun NetworkAuditScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(DockerNetColors.Surface)
-                                .border(1.dp, DockerNetColors.Border, RoundedCornerShape(10.dp))
+                                .background(ConTrackColors.Surface)
+                                .border(1.dp, ConTrackColors.Border, RoundedCornerShape(10.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -337,7 +337,7 @@ fun NetworkAuditScreen(
                             Text(
                                 text = "Externe Ziele ausblenden",
                                 fontSize = 12.sp,
-                                color = DockerNetColors.TextSecondary,
+                                color = ConTrackColors.TextSecondary,
                             )
                             FilterChip(
                                 selected = hideExternalBlocked,
@@ -356,8 +356,8 @@ fun NetworkAuditScreen(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = DockerNetColors.CyanInternal.copy(alpha = 0.2f),
-                                    selectedLabelColor = DockerNetColors.CyanInternal,
+                                    selectedContainerColor = ConTrackColors.CyanInternal.copy(alpha = 0.2f),
+                                    selectedLabelColor = ConTrackColors.CyanInternal,
                                 ),
                             )
                         }
@@ -379,7 +379,7 @@ fun NetworkAuditScreen(
                                     text = "Blockierte Routen (internal: true / OutNoRoutes & AttemptFails)",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = DockerNetColors.AmberAccent,
+                                    color = ConTrackColors.AmberAccent,
                                 )
                             }
                             items(auditResult.blockedCounters, key = { "cnt:${it.containerId}" }) { cnt ->
@@ -398,7 +398,7 @@ fun NetworkAuditScreen(
                                     text = "Blockierte Verbindungsziele (SYN_SENT Timeout)",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = DockerNetColors.RoseError,
+                                    color = ConTrackColors.RoseError,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
                             }
@@ -429,8 +429,8 @@ private fun AuditKpiChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) accent.copy(alpha = 0.16f) else DockerNetColors.Card
-    val border = if (selected) accent.copy(alpha = 0.75f) else DockerNetColors.Border
+    val bg = if (selected) accent.copy(alpha = 0.16f) else ConTrackColors.Card
+    val border = if (selected) accent.copy(alpha = 0.75f) else ConTrackColors.Border
 
     Column(
         modifier = Modifier
@@ -465,14 +465,14 @@ private fun IsolationReportCard(
     onShowInGraph: () -> Unit,
 ) {
     val (statusLabel, statusColor) = when (report.status) {
-        NetworkIsolationStatus.ISOLATABLE -> "Isolierbar (internal: true)" to DockerNetColors.CyanInternal
-        NetworkIsolationStatus.ALREADY_INTERNAL -> "Bereits isoliert" to DockerNetColors.EmeraldLive
-        NetworkIsolationStatus.HAS_EXTERNAL_TRAFFIC -> "Externer Traffic" to DockerNetColors.PinkExternal
-        NetworkIsolationStatus.HOST_OR_PORTS -> "Ports / Host" to DockerNetColors.AmberAccent
-        NetworkIsolationStatus.SHARED_ONLY -> "Nur Bridge-Container" to DockerNetColors.IndigoHist
+        NetworkIsolationStatus.ISOLATABLE -> "Isolierbar (internal: true)" to ConTrackColors.CyanInternal
+        NetworkIsolationStatus.ALREADY_INTERNAL -> "Bereits isoliert" to ConTrackColors.EmeraldLive
+        NetworkIsolationStatus.HAS_EXTERNAL_TRAFFIC -> "Externer Traffic" to ConTrackColors.PinkExternal
+        NetworkIsolationStatus.HOST_OR_PORTS -> "Ports / Host" to ConTrackColors.AmberAccent
+        NetworkIsolationStatus.SHARED_ONLY -> "Nur Bridge-Container" to ConTrackColors.IndigoHist
     }
     val cardBorder = if (report.hasBlockedAttempts && report.network.internal) {
-        DockerNetColors.AmberAccent.copy(alpha = 0.7f)
+        ConTrackColors.AmberAccent.copy(alpha = 0.7f)
     } else {
         statusColor.copy(alpha = 0.35f)
     }
@@ -481,7 +481,7 @@ private fun IsolationReportCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Card)
+            .background(ConTrackColors.Card)
             .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
             .clickable(onClick = onToggleExpand)
             .padding(12.dp),
@@ -498,23 +498,23 @@ private fun IsolationReportCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Default.Hub, contentDescription = null, tint = DockerNetColors.CyanInternal, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Hub, contentDescription = null, tint = ConTrackColors.CyanInternal, modifier = Modifier.size(16.dp))
                 Text(
                     text = report.network.name,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    color = DockerNetColors.TextPrimary,
+                    color = ConTrackColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BadgePill(report.network.driver, DockerNetColors.TextSecondary)
+                BadgePill(report.network.driver, ConTrackColors.TextSecondary)
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = null,
-                    tint = DockerNetColors.TextSecondary,
+                    tint = ConTrackColors.TextSecondary,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -525,7 +525,7 @@ private fun IsolationReportCard(
                 text = report.network.subnet,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
-                color = DockerNetColors.TextSecondary,
+                color = ConTrackColors.TextSecondary,
             )
         }
 
@@ -538,20 +538,20 @@ private fun IsolationReportCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(DockerNetColors.AmberAccent.copy(alpha = 0.16f))
-                        .border(1.dp, DockerNetColors.AmberAccent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                        .background(ConTrackColors.AmberAccent.copy(alpha = 0.16f))
+                        .border(1.dp, ConTrackColors.AmberAccent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                         .clickable(onClick = onJumpToBlocked)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = DockerNetColors.AmberAccent, modifier = Modifier.size(11.dp))
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = ConTrackColors.AmberAccent, modifier = Modifier.size(11.dp))
                     Text(
                         text = if (report.network.internal) "Blockiert – prüfen" else "Blockiert (${report.totalBlockedEvents})",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
-                        color = DockerNetColors.AmberAccent,
+                        color = ConTrackColors.AmberAccent,
                     )
                 }
             }
@@ -560,7 +560,7 @@ private fun IsolationReportCard(
         Text(
             text = report.reason,
             fontSize = 12.sp,
-            color = if (report.hasBlockedAttempts && report.network.internal) DockerNetColors.AmberAccent else DockerNetColors.TextSecondary,
+            color = if (report.hasBlockedAttempts && report.network.internal) ConTrackColors.AmberAccent else ConTrackColors.TextSecondary,
         )
 
         Row(
@@ -572,7 +572,7 @@ private fun IsolationReportCard(
                 text = "${report.exclusiveContainers.size} exklusiv • ${report.bridgeContainers.size} Bridge",
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
-                color = DockerNetColors.TextSecondary,
+                color = ConTrackColors.TextSecondary,
             )
             ShowInGraphButton(onClick = onShowInGraph)
         }
@@ -583,7 +583,7 @@ private fun IsolationReportCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(DockerNetColors.Border),
+                        .background(ConTrackColors.Border),
                 )
 
                 // Exclusive containers
@@ -592,14 +592,14 @@ private fun IsolationReportCard(
                         text = "Exklusive Container (${report.exclusiveContainers.size})",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = DockerNetColors.TextSecondary,
+                        color = ConTrackColors.TextSecondary,
                     )
                     if (report.exclusiveContainers.isEmpty()) {
-                        Text("Keine", fontSize = 11.sp, color = DockerNetColors.TextSecondary)
+                        Text("Keine", fontSize = 11.sp, color = ConTrackColors.TextSecondary)
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             report.exclusiveContainers.forEach { c ->
-                                BadgePill(c.name, DockerNetColors.TextPrimary)
+                                BadgePill(c.name, ConTrackColors.TextPrimary)
                             }
                         }
                     }
@@ -612,14 +612,14 @@ private fun IsolationReportCard(
                         text = "Bridge-Container (${report.bridgeContainers.size})$connSuffix",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = DockerNetColors.TextSecondary,
+                        color = ConTrackColors.TextSecondary,
                     )
                     if (report.bridgeContainers.isEmpty()) {
-                        Text("Keine", fontSize = 11.sp, color = DockerNetColors.TextSecondary)
+                        Text("Keine", fontSize = 11.sp, color = ConTrackColors.TextSecondary)
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             report.bridgeContainers.forEach { c ->
-                                BadgePill(c.name, DockerNetColors.IndigoHist)
+                                BadgePill(c.name, ConTrackColors.IndigoHist)
                             }
                         }
                     }
@@ -632,11 +632,11 @@ private fun IsolationReportCard(
                             text = "Externe Ziele exklusiver Container (${report.exclusiveExternalEdges.size})",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = DockerNetColors.PinkExternal,
+                            color = ConTrackColors.PinkExternal,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             report.exclusiveExternalEdges.take(8).forEach { e ->
-                                BadgePill("${e.targetHostname ?: e.targetIp}:${e.targetPort}", DockerNetColors.PinkExternal)
+                                BadgePill("${e.targetHostname ?: e.targetIp}:${e.targetPort}", ConTrackColors.PinkExternal)
                             }
                         }
                     }
@@ -649,15 +649,15 @@ private fun IsolationReportCard(
                             text = "Erkannte Blockaden (${report.totalBlockedEvents} Vorfälle)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = DockerNetColors.AmberAccent,
+                            color = ConTrackColors.AmberAccent,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             report.blockedCounters.forEach { c ->
-                                BadgePill("${c.containerName}: ${c.noRouteCount}× NoRoute / ${c.tcpFailCount}× Fail", DockerNetColors.AmberAccent)
+                                BadgePill("${c.containerName}: ${c.noRouteCount}× NoRoute / ${c.tcpFailCount}× Fail", ConTrackColors.AmberAccent)
                             }
                             report.blockedAttempts.take(6).forEach { a ->
                                 val target = a.targetContainerName ?: a.targetHostname ?: a.targetIp
-                                BadgePill("${a.sourceName} → $target:${a.targetPort} (${a.count}×)", DockerNetColors.RoseError)
+                                BadgePill("${a.sourceName} → $target:${a.targetPort} (${a.count}×)", ConTrackColors.RoseError)
                             }
                         }
                     }
@@ -677,8 +677,8 @@ private fun CrossNetworkPairCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Card)
-            .border(1.dp, DockerNetColors.IndigoHist.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .background(ConTrackColors.Card)
+            .border(1.dp, ConTrackColors.IndigoHist.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -692,28 +692,28 @@ private fun CrossNetworkPairCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(pair.networkA, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = DockerNetColors.CyanInternal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = DockerNetColors.IndigoHist, modifier = Modifier.size(16.dp))
-                Text(pair.networkB, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = DockerNetColors.CyanInternal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pair.networkA, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.CyanInternal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = ConTrackColors.IndigoHist, modifier = Modifier.size(16.dp))
+                Text(pair.networkB, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.CyanInternal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             ShowInGraphButton(onClick = onShowInGraph)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BadgePill("${pair.activeCount} aktiv", DockerNetColors.CyanInternal)
+            BadgePill("${pair.activeCount} aktiv", ConTrackColors.CyanInternal)
             if (pair.historicalCount > 0) {
-                BadgePill("${pair.historicalCount} hist", DockerNetColors.IndigoHist)
+                BadgePill("${pair.historicalCount} hist", ConTrackColors.IndigoHist)
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Bridge-Container", fontSize = 11.sp, color = DockerNetColors.TextSecondary)
+            Text("Bridge-Container", fontSize = 11.sp, color = ConTrackColors.TextSecondary)
             if (pair.bridgeContainers.isEmpty()) {
-                Text("Direktes Routing", fontSize = 11.sp, color = DockerNetColors.TextSecondary)
+                Text("Direktes Routing", fontSize = 11.sp, color = ConTrackColors.TextSecondary)
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pair.bridgeContainers.forEach { name ->
-                        BadgePill(name, DockerNetColors.IndigoHist)
+                        BadgePill(name, ConTrackColors.IndigoHist)
                     }
                 }
             }
@@ -721,10 +721,10 @@ private fun CrossNetworkPairCard(
 
         if (pair.ports.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Genutzte Ports", fontSize = 11.sp, color = DockerNetColors.TextSecondary)
+                Text("Genutzte Ports", fontSize = 11.sp, color = ConTrackColors.TextSecondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pair.ports.forEach { p ->
-                        BadgePill(p, DockerNetColors.CyanInternal)
+                        BadgePill(p, ConTrackColors.CyanInternal)
                     }
                 }
             }
@@ -744,8 +744,8 @@ private fun BlockedCounterCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Card)
-            .border(1.dp, DockerNetColors.AmberAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .background(ConTrackColors.Card)
+            .border(1.dp, ConTrackColors.AmberAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -759,13 +759,13 @@ private fun BlockedCounterCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Default.Block, contentDescription = null, tint = DockerNetColors.AmberAccent, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.Block, contentDescription = null, tint = ConTrackColors.AmberAccent, modifier = Modifier.size(15.dp))
                 Text(
                     text = counter.containerName,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    color = DockerNetColors.TextPrimary,
+                    color = ConTrackColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -773,7 +773,7 @@ private fun BlockedCounterCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val age = WellKnownPorts.formatRelativeAge(counter.lastSeen, nowMs)
                 if (age.isNotEmpty()) {
-                    Text("vor $age", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextSecondary)
+                    Text("vor $age", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextSecondary)
                 }
                 ShowInGraphButton(onClick = onShowInGraph)
             }
@@ -785,17 +785,17 @@ private fun BlockedCounterCard(
                     val isInternal = net in internalNetNames
                     BadgePill(
                         text = if (isInternal) "$net (internal: true)" else net,
-                        color = if (isInternal) DockerNetColors.AmberAccent else DockerNetColors.TextSecondary,
+                        color = if (isInternal) ConTrackColors.AmberAccent else ConTrackColors.TextSecondary,
                     )
                 }
             }
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            BadgePill("OutNoRoutes: ${counter.noRouteCount}", DockerNetColors.AmberAccent)
-            BadgePill("AttemptFails: ${counter.tcpFailCount}", DockerNetColors.RoseError)
+            BadgePill("OutNoRoutes: ${counter.noRouteCount}", ConTrackColors.AmberAccent)
+            BadgePill("AttemptFails: ${counter.tcpFailCount}", ConTrackColors.RoseError)
             if (counter.icmpUnreachCount > 0) {
-                BadgePill("ICMP Unreach: ${counter.icmpUnreachCount}", DockerNetColors.TextSecondary)
+                BadgePill("ICMP Unreach: ${counter.icmpUnreachCount}", ConTrackColors.TextSecondary)
             }
         }
     }
@@ -816,8 +816,8 @@ private fun BlockedAttemptCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Card)
-            .border(1.dp, DockerNetColors.RoseError.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .background(ConTrackColors.Card)
+            .border(1.dp, ConTrackColors.RoseError.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -831,18 +831,18 @@ private fun BlockedAttemptCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(attempt.sourceName, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = DockerNetColors.AmberAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = DockerNetColors.RoseError, modifier = Modifier.size(13.dp))
-                Text("$targetLabel:${attempt.targetPort}", fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = DockerNetColors.RoseError, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(attempt.sourceName, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.AmberAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = ConTrackColors.RoseError, modifier = Modifier.size(13.dp))
+                Text("$targetLabel:${attempt.targetPort}", fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.RoseError, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             ShowInGraphButton(onClick = onShowInGraph)
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            BadgePill(attempt.protocol.uppercase() + (if (svc != null) " ($svc)" else ""), DockerNetColors.TextSecondary)
-            BadgePill("${attempt.count}×" + (if (age.isNotEmpty()) " • vor $age" else ""), if (attempt.isActive) DockerNetColors.RoseError else DockerNetColors.TextSecondary)
+            BadgePill(attempt.protocol.uppercase() + (if (svc != null) " ($svc)" else ""), ConTrackColors.TextSecondary)
+            BadgePill("${attempt.count}×" + (if (age.isNotEmpty()) " • vor $age" else ""), if (attempt.isActive) ConTrackColors.RoseError else ConTrackColors.TextSecondary)
             if (!attempt.targetNetwork.isNullOrBlank()) {
-                BadgePill("Netz: ${attempt.targetNetwork}", DockerNetColors.IndigoHist)
+                BadgePill("Netz: ${attempt.targetNetwork}", ConTrackColors.IndigoHist)
             }
         }
 
@@ -850,7 +850,7 @@ private fun BlockedAttemptCard(
             text = "Quell-Netz: ${attempt.sourceNetworks.joinToString(", ").ifBlank { "—" }} • Ziel-IP: ${attempt.targetIp}",
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
-            color = DockerNetColors.TextSecondary,
+            color = ConTrackColors.TextSecondary,
         )
     }
 }
@@ -860,15 +860,15 @@ private fun ShowInGraphButton(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(DockerNetColors.Surface)
-            .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+            .background(ConTrackColors.Surface)
+            .border(1.dp, ConTrackColors.CyanInternal.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Default.Visibility, contentDescription = null, tint = DockerNetColors.CyanInternal, modifier = Modifier.size(12.dp))
-        Text("Im Graph", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = DockerNetColors.CyanInternal)
+        Icon(Icons.Default.Visibility, contentDescription = null, tint = ConTrackColors.CyanInternal, modifier = Modifier.size(12.dp))
+        Text("Im Graph", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = ConTrackColors.CyanInternal)
     }
 }
 
@@ -880,6 +880,6 @@ private fun EmptyAuditMessage(text: String) {
             .padding(vertical = 28.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, fontSize = 13.sp, color = DockerNetColors.TextSecondary)
+        Text(text = text, fontSize = 13.sp, color = ConTrackColors.TextSecondary)
     }
 }

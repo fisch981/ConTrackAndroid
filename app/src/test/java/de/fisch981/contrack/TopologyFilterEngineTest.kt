@@ -1,13 +1,13 @@
-package de.fisch981.dockernet
+package de.fisch981.contrack
 
-import de.fisch981.dockernet.data.FilterMode
-import de.fisch981.dockernet.data.GroupByMode
-import de.fisch981.dockernet.data.HistoryWindow
-import de.fisch981.dockernet.data.MockTopologyProvider
-import de.fisch981.dockernet.data.TopologySnapshot
-import de.fisch981.dockernet.data.TopologyWebSocketClient
-import de.fisch981.dockernet.data.WellKnownPorts
-import de.fisch981.dockernet.ui.TopologyFilterEngine
+import de.fisch981.contrack.data.FilterMode
+import de.fisch981.contrack.data.GroupByMode
+import de.fisch981.contrack.data.HistoryWindow
+import de.fisch981.contrack.data.MockTopologyProvider
+import de.fisch981.contrack.data.TopologySnapshot
+import de.fisch981.contrack.data.TopologyWebSocketClient
+import de.fisch981.contrack.data.WellKnownPorts
+import de.fisch981.contrack.ui.TopologyFilterEngine
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.ui.screens
+package de.fisch981.contrack.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -61,14 +62,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.fisch981.dockernet.data.ConnectionEdge
-import de.fisch981.dockernet.data.ContainerNode
-import de.fisch981.dockernet.data.GroupByMode
-import de.fisch981.dockernet.data.WellKnownPorts
-import de.fisch981.dockernet.ui.InspectorTarget
-import de.fisch981.dockernet.ui.TopologyFilterEngine
-import de.fisch981.dockernet.ui.TopologyUiState
-import de.fisch981.dockernet.ui.theme.DockerNetColors
+import de.fisch981.contrack.data.ConnectionEdge
+import de.fisch981.contrack.data.ContainerNode
+import de.fisch981.contrack.data.GroupByMode
+import de.fisch981.contrack.data.WellKnownPorts
+import de.fisch981.contrack.ui.InspectorTarget
+import de.fisch981.contrack.ui.TopologyFilterEngine
+import de.fisch981.contrack.ui.TopologyUiState
+import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -589,7 +590,7 @@ fun GraphScreen(
 
             // Barycenter sort external nodes by caller Y
             val sortedExternals = state.filtered.externals.sortedWith(
-                compareBy<de.fisch981.dockernet.data.ExternalNode> { ext ->
+                compareBy<de.fisch981.contrack.data.ExternalNode> { ext ->
                     val connectedYs = allEdges
                         .filter { it.isExternal && it.target == ext.id }
                         .mapNotNull { boxRects[it.source]?.center?.y }
@@ -760,10 +761,10 @@ fun GraphScreen(
                 val isDimmed = hasHighlight && !isHighlighted
 
                 val edgeColor = when {
-                    edge.isActive && edge.isExternal -> if (isHighlighted) DockerNetColors.PinkExternalSelected else DockerNetColors.PinkExternal
-                    edge.isActive -> if (isHighlighted) DockerNetColors.CyanInternalSelected else DockerNetColors.CyanInternal
-                    edge.isExternal -> if (isHighlighted) DockerNetColors.AmberAccentSelected else DockerNetColors.AmberAccent
-                    else -> if (isHighlighted) DockerNetColors.IndigoHistSelected else DockerNetColors.IndigoHist
+                    edge.isActive && edge.isExternal -> if (isHighlighted) ConTrackColors.PinkExternalSelected else ConTrackColors.PinkExternal
+                    edge.isActive -> if (isHighlighted) ConTrackColors.CyanInternalSelected else ConTrackColors.CyanInternal
+                    edge.isExternal -> if (isHighlighted) ConTrackColors.AmberAccentSelected else ConTrackColors.AmberAccent
+                    else -> if (isHighlighted) ConTrackColors.IndigoHistSelected else ConTrackColors.IndigoHist
                 }
 
                 val dx = dstRect.center.x - srcRect.center.x
@@ -940,28 +941,28 @@ fun GraphScreen(
             val cardSubPadRight = 10.dp.toPx()
 
             val groupStyle = TextStyle(
-                color = DockerNetColors.CyanInternal,
+                color = ConTrackColors.CyanInternal,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
             )
             val containerTitleStyle = TextStyle(
-                color = DockerNetColors.TextPrimary,
+                color = ConTrackColors.TextPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             val extTitleStyle = TextStyle(
-                color = DockerNetColors.TextPrimary,
+                color = ConTrackColors.TextPrimary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             val containerSubStyle = TextStyle(
-                color = DockerNetColors.TextSecondary,
+                color = ConTrackColors.TextSecondary,
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
             )
             val extSubStyle = TextStyle(
-                color = DockerNetColors.TextSecondary,
+                color = ConTrackColors.TextSecondary,
                 fontSize = 9.5.sp,
                 fontFamily = FontFamily.Monospace,
             )
@@ -1013,13 +1014,13 @@ fun GraphScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DockerNetColors.CanvasBg),
+            .background(ConTrackColors.CanvasBg),
     ) {
         // Mode Switcher Bar (Stacks, Netze, Images, Flach)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DockerNetColors.Surface)
+                .background(ConTrackColors.Surface)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1031,8 +1032,8 @@ fun GraphScreen(
                     onClick = { onGroupByChange(mode) },
                     label = { Text(mode.label, fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = DockerNetColors.CyanInternal.copy(alpha = 0.2f),
-                        selectedLabelColor = DockerNetColors.CyanInternal,
+                        selectedContainerColor = ConTrackColors.CyanInternal.copy(alpha = 0.2f),
+                        selectedLabelColor = ConTrackColors.CyanInternal,
                     ),
                 )
             }
@@ -1042,7 +1043,7 @@ fun GraphScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DockerNetColors.Surface.copy(alpha = 0.7f))
+                .background(ConTrackColors.Surface.copy(alpha = 0.7f))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -1051,14 +1052,14 @@ fun GraphScreen(
                 text = "${state.filtered.containers.size} Container • ${state.filtered.externals.size} Extern • ${state.filtered.edges.size} Links",
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
-                color = DockerNetColors.TextSecondary,
+                color = ConTrackColors.TextSecondary,
             )
             if (state.multiSelectMode) {
                 Text(
                     text = "Mehrfachauswahl aktiv",
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = DockerNetColors.CyanInternal,
+                    color = ConTrackColors.CyanInternal,
                 )
             }
         }
@@ -1066,18 +1067,20 @@ fun GraphScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(DockerNetColors.Border),
+                .background(ConTrackColors.Border),
         )
 
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(DockerNetColors.CanvasBg),
+                .clipToBounds()
+                .background(ConTrackColors.CanvasBg),
         ) {
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clipToBounds()
                     .onSizeChanged { canvasSize = it }
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, panChange, zoomChange, _ ->
@@ -1170,13 +1173,13 @@ fun GraphScreen(
                     layout.groups.forEach { g ->
                         if (!g.rect.overlaps(visibleWorldRect)) return@forEach
                         drawRoundRect(
-                            color = DockerNetColors.Surface.copy(alpha = 0.65f),
+                            color = ConTrackColors.Surface.copy(alpha = 0.65f),
                             topLeft = g.rect.topLeft,
                             size = g.rect.size,
                             cornerRadius = groupCorner,
                         )
                         drawRoundRect(
-                            color = DockerNetColors.Border,
+                            color = ConTrackColors.Border,
                             topLeft = g.rect.topLeft,
                             size = g.rect.size,
                             cornerRadius = groupCorner,
@@ -1242,16 +1245,16 @@ fun GraphScreen(
                         val alpha = if (dimmed) 0.22f else 1f
 
                         val borderColor = when {
-                            isSearchMatch -> DockerNetColors.AmberAccent
-                            isSelected || isFocused -> DockerNetColors.CyanInternal
-                            box.isExternal && !box.isActive -> DockerNetColors.AmberAccent.copy(alpha = 0.6f)
-                            box.isExternal && box.isPrivate -> DockerNetColors.AmberAccent
-                            box.isExternal -> DockerNetColors.PinkExternal
-                            else -> DockerNetColors.Border
+                            isSearchMatch -> ConTrackColors.AmberAccent
+                            isSelected || isFocused -> ConTrackColors.CyanInternal
+                            box.isExternal && !box.isActive -> ConTrackColors.AmberAccent.copy(alpha = 0.6f)
+                            box.isExternal && box.isPrivate -> ConTrackColors.AmberAccent
+                            box.isExternal -> ConTrackColors.PinkExternal
+                            else -> ConTrackColors.Border
                         }
 
                         drawRoundRect(
-                            color = DockerNetColors.Card.copy(alpha = alpha),
+                            color = ConTrackColors.Card.copy(alpha = alpha),
                             topLeft = box.rect.topLeft,
                             size = box.rect.size,
                             cornerRadius = cardCorner,
@@ -1265,10 +1268,10 @@ fun GraphScreen(
                         )
 
                         val dotColor = when {
-                            box.isExternal && (!box.isActive || box.isPrivate) -> DockerNetColors.AmberAccent
-                            box.isExternal -> DockerNetColors.PinkExternal
-                            box.isActive -> DockerNetColors.EmeraldLive
-                            else -> DockerNetColors.AmberAccent
+                            box.isExternal && (!box.isActive || box.isPrivate) -> ConTrackColors.AmberAccent
+                            box.isExternal -> ConTrackColors.PinkExternal
+                            box.isActive -> ConTrackColors.EmeraldLive
+                            else -> ConTrackColors.AmberAccent
                         }
 
                         val dotY = if (box.isExternal) extDotY else containerDotY
@@ -1284,7 +1287,7 @@ fun GraphScreen(
                         boxTitles[box.id]?.let { titleLayout ->
                             drawText(
                                 textLayoutResult = titleLayout,
-                                color = DockerNetColors.TextPrimary.copy(alpha = alpha),
+                                color = ConTrackColors.TextPrimary.copy(alpha = alpha),
                                 topLeft = Offset(box.rect.left + cardTitleX, box.rect.top + titleY),
                             )
                         }
@@ -1292,7 +1295,7 @@ fun GraphScreen(
                         boxSubs[box.id]?.let { subLayout ->
                             drawText(
                                 textLayoutResult = subLayout,
-                                color = DockerNetColors.TextSecondary.copy(alpha = alpha),
+                                color = ConTrackColors.TextSecondary.copy(alpha = alpha),
                                 topLeft = Offset(box.rect.left + cardSubtitleX, box.rect.top + subY),
                             )
                         }
@@ -1309,24 +1312,24 @@ fun GraphScreen(
 
                         val (pillBg, pillBorder, pillText) = when {
                             re.edge.isActive && re.edge.isExternal -> Triple(
-                                DockerNetColors.LabelExternalBg,
-                                DockerNetColors.LabelExternalBorder,
-                                DockerNetColors.LabelExternalText,
+                                ConTrackColors.LabelExternalBg,
+                                ConTrackColors.LabelExternalBorder,
+                                ConTrackColors.LabelExternalText,
                             )
                             re.edge.isActive -> Triple(
-                                DockerNetColors.LabelInternalBg,
-                                DockerNetColors.LabelInternalBorder,
-                                DockerNetColors.LabelInternalText,
+                                ConTrackColors.LabelInternalBg,
+                                ConTrackColors.LabelInternalBorder,
+                                ConTrackColors.LabelInternalText,
                             )
                             re.edge.isExternal -> Triple(
-                                DockerNetColors.LabelHistExternalBg,
-                                DockerNetColors.LabelHistExternalBorder,
-                                DockerNetColors.LabelHistExternalText,
+                                ConTrackColors.LabelHistExternalBg,
+                                ConTrackColors.LabelHistExternalBorder,
+                                ConTrackColors.LabelHistExternalText,
                             )
                             else -> Triple(
-                                DockerNetColors.LabelHistInternalBg,
-                                DockerNetColors.LabelHistInternalBorder,
-                                DockerNetColors.LabelHistInternalText,
+                                ConTrackColors.LabelHistInternalBg,
+                                ConTrackColors.LabelHistInternalBorder,
+                                ConTrackColors.LabelHistInternalText,
                             )
                         }
 
@@ -1386,27 +1389,27 @@ fun GraphScreen(
                         .align(Alignment.TopCenter)
                         .padding(top = 10.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(DockerNetColors.Surface.copy(alpha = 0.95f))
-                        .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .background(ConTrackColors.Surface.copy(alpha = 0.95f))
+                        .border(1.dp, ConTrackColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${state.selectedNodeIds.size} gewählt", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.CyanInternal)
+                    Text("${state.selectedNodeIds.size} gewählt", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.CyanInternal)
                     Text(
                         text = if (state.isolateSelected) "Isoliert" else "Alle Links",
                         fontSize = 12.sp,
-                        color = DockerNetColors.TextPrimary,
+                        color = ConTrackColors.TextPrimary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(DockerNetColors.CyanInternal.copy(alpha = 0.2f))
+                            .background(ConTrackColors.CyanInternal.copy(alpha = 0.2f))
                             .clickable(onClick = onToggleIsolate)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                     Icon(
                         Icons.Default.Close,
                         contentDescription = "Auswahl aufheben",
-                        tint = DockerNetColors.RoseError,
+                        tint = ConTrackColors.RoseError,
                         modifier = Modifier.clickable(onClick = onClearSelection),
                     )
                 }
@@ -1423,8 +1426,8 @@ fun GraphScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(DockerNetColors.Surface.copy(alpha = 0.96f))
-                        .border(1.dp, DockerNetColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .background(ConTrackColors.Surface.copy(alpha = 0.96f))
+                        .border(1.dp, ConTrackColors.CyanInternal.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1434,7 +1437,7 @@ fun GraphScreen(
                             text = focusedBox.title,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = DockerNetColors.TextPrimary,
+                            color = ConTrackColors.TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1442,13 +1445,13 @@ fun GraphScreen(
                             text = "$linkCount ${if (linkCount == 1) "Link" else "Links"}",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = DockerNetColors.TextSecondary,
+                            color = ConTrackColors.TextSecondary,
                         )
                     }
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(DockerNetColors.CyanInternal.copy(alpha = 0.2f))
+                            .background(ConTrackColors.CyanInternal.copy(alpha = 0.2f))
                             .clickable {
                                 val container = state.filtered.containers.firstOrNull { it.id == focusedBox.id }
                                 if (container != null) {
@@ -1465,15 +1468,15 @@ fun GraphScreen(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = DockerNetColors.CyanInternal,
+                            tint = ConTrackColors.CyanInternal,
                             modifier = Modifier.size(15.dp),
                         )
-                        Text("Details", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.CyanInternal)
+                        Text("Details", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.CyanInternal)
                     }
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Auswahl aufheben",
-                        tint = DockerNetColors.TextSecondary,
+                        tint = ConTrackColors.TextSecondary,
                         modifier = Modifier
                             .size(20.dp)
                             .clickable { focusedNodeId = null },
@@ -1489,10 +1492,10 @@ fun GraphScreen(
                 val svc = WellKnownPorts.getServiceName(focusedEdge.protocol, focusedEdge.targetPort)
                 val svcSuffix = if (svc != null) " ($svc)" else ""
                 val edgeAccent = when {
-                    focusedEdge.isActive && focusedEdge.isExternal -> DockerNetColors.PinkExternal
-                    focusedEdge.isActive -> DockerNetColors.CyanInternal
-                    focusedEdge.isExternal -> DockerNetColors.AmberAccent
-                    else -> DockerNetColors.IndigoHist
+                    focusedEdge.isActive && focusedEdge.isExternal -> ConTrackColors.PinkExternal
+                    focusedEdge.isActive -> ConTrackColors.CyanInternal
+                    focusedEdge.isExternal -> ConTrackColors.AmberAccent
+                    else -> ConTrackColors.IndigoHist
                 }
 
                 Row(
@@ -1501,7 +1504,7 @@ fun GraphScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(DockerNetColors.Surface.copy(alpha = 0.96f))
+                        .background(ConTrackColors.Surface.copy(alpha = 0.96f))
                         .border(1.dp, edgeAccent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1513,7 +1516,7 @@ fun GraphScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
-                            color = DockerNetColors.TextPrimary,
+                            color = ConTrackColors.TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1544,7 +1547,7 @@ fun GraphScreen(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Auswahl aufheben",
-                        tint = DockerNetColors.TextSecondary,
+                        tint = ConTrackColors.TextSecondary,
                         modifier = Modifier
                             .size(20.dp)
                             .clickable { focusedEdgeId = null },
@@ -1558,12 +1561,12 @@ fun GraphScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(DockerNetColors.Border),
+                .background(ConTrackColors.Border),
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DockerNetColors.Surface)
+                .background(ConTrackColors.Surface)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1579,7 +1582,7 @@ fun GraphScreen(
                 icon = Icons.Default.CenterFocusStrong,
                 label = "Einpassen",
                 active = false,
-                tintOverride = DockerNetColors.CyanInternal,
+                tintOverride = ConTrackColors.CyanInternal,
                 onClick = { fitToScreen() },
                 modifier = Modifier.weight(1f),
             )
@@ -1596,9 +1599,9 @@ private fun GraphToolbarButton(
     modifier: Modifier = Modifier,
     tintOverride: Color? = null,
 ) {
-    val bg = if (active) DockerNetColors.CyanInternal.copy(alpha = 0.2f) else DockerNetColors.Card
-    val border = if (active) DockerNetColors.CyanInternal.copy(alpha = 0.6f) else DockerNetColors.Border
-    val fg = tintOverride ?: if (active) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary
+    val bg = if (active) ConTrackColors.CyanInternal.copy(alpha = 0.2f) else ConTrackColors.Card
+    val border = if (active) ConTrackColors.CyanInternal.copy(alpha = 0.6f) else ConTrackColors.Border
+    val fg = tintOverride ?: if (active) ConTrackColors.CyanInternal else ConTrackColors.TextSecondary
 
     Row(
         modifier = modifier

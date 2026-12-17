@@ -1,8 +1,16 @@
 # Changelog
 
-All notable changes to DockerNet Android will be documented in this file.
+All notable changes to ConTrack Android will be documented in this file.
 
 ---
+
+## [1.2.1] - 2026-12-17
+
+### Deutsch
+- Graph-Arbeitsfläche per clipToBounds begrenzt, sodass hineingezoomte Knoten und Verbindungslinien nicht mehr über die Kopf- oder Fußleiste hinausragen.
+
+### English
+- Clipped the Graph canvas workspace with clipToBounds so zoomed-in nodes and connection lines no longer bleed over the header or bottom toolbar.
 
 ## [1.2.0] - 2026-12-17
 

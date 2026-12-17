@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.ui.components
+package de.fisch981.contrack.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,11 +37,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.fisch981.dockernet.data.FilterMode
-import de.fisch981.dockernet.data.GroupByMode
-import de.fisch981.dockernet.data.HistoryWindow
-import de.fisch981.dockernet.ui.PortProtoOption
-import de.fisch981.dockernet.ui.theme.DockerNetColors
+import de.fisch981.contrack.data.FilterMode
+import de.fisch981.contrack.data.GroupByMode
+import de.fisch981.contrack.data.HistoryWindow
+import de.fisch981.contrack.ui.PortProtoOption
+import de.fisch981.contrack.ui.theme.ConTrackColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -68,8 +68,8 @@ fun FilterBarSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = DockerNetColors.Surface,
-        contentColor = DockerNetColors.TextPrimary,
+        containerColor = ConTrackColors.Surface,
+        contentColor = ConTrackColors.TextPrimary,
     ) {
         Column(
             modifier = Modifier
@@ -80,7 +80,7 @@ fun FilterBarSheet(
         ) {
             Text("Filter & Darstellung", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
-            Text("Gruppierung", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextSecondary)
+            Text("Gruppierung", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.TextSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GroupByMode.entries.forEach { mode ->
                     FilterChip(
@@ -88,14 +88,14 @@ fun FilterBarSheet(
                         onClick = { onGroupByChange(mode) },
                         label = { Text(mode.label, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = DockerNetColors.IndigoHist.copy(alpha = 0.25f),
-                            selectedLabelColor = DockerNetColors.TextPrimary,
+                            selectedContainerColor = ConTrackColors.IndigoHist.copy(alpha = 0.25f),
+                            selectedLabelColor = ConTrackColors.TextPrimary,
                         ),
                     )
                 }
             }
 
-            Text("Verbindungs-Filter", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextSecondary)
+            Text("Verbindungs-Filter", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.TextSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterMode.entries.forEach { mode ->
                     FilterChip(
@@ -103,8 +103,8 @@ fun FilterBarSheet(
                         onClick = { onFilterModeChange(mode) },
                         label = { Text(mode.label, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = DockerNetColors.CyanInternal.copy(alpha = 0.2f),
-                            selectedLabelColor = DockerNetColors.CyanInternal,
+                            selectedContainerColor = ConTrackColors.CyanInternal.copy(alpha = 0.2f),
+                            selectedLabelColor = ConTrackColors.CyanInternal,
                         ),
                     )
                 }
@@ -114,7 +114,7 @@ fun FilterBarSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (groupInternet) DockerNetColors.CyanInternal.copy(alpha = 0.12f) else DockerNetColors.Card)
+                    .background(if (groupInternet) ConTrackColors.CyanInternal.copy(alpha = 0.12f) else ConTrackColors.Card)
                     .clickable { onToggleGroupInternet() }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -128,7 +128,7 @@ fun FilterBarSheet(
                     Icon(
                         imageVector = Icons.Default.Public,
                         contentDescription = null,
-                        tint = if (groupInternet) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary,
+                        tint = if (groupInternet) ConTrackColors.CyanInternal else ConTrackColors.TextSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                     Column {
@@ -136,12 +136,12 @@ fun FilterBarSheet(
                             text = "Internet-Ziele bündeln",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = DockerNetColors.TextPrimary,
+                            color = ConTrackColors.TextPrimary,
                         )
                         Text(
                             text = "Öffentliche Ziele als ein Block",
                             fontSize = 11.sp,
-                            color = DockerNetColors.TextSecondary,
+                            color = ConTrackColors.TextSecondary,
                         )
                     }
                 }
@@ -149,13 +149,13 @@ fun FilterBarSheet(
                     checked = groupInternet,
                     onCheckedChange = { onToggleGroupInternet() },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = DockerNetColors.CanvasBg,
-                        checkedTrackColor = DockerNetColors.CyanInternal,
+                        checkedThumbColor = ConTrackColors.CanvasBg,
+                        checkedTrackColor = ConTrackColors.CyanInternal,
                     ),
                 )
             }
 
-            Text("Zeitraum vergangener Verbindungen", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextSecondary)
+            Text("Zeitraum vergangener Verbindungen", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.TextSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HistoryWindow.entries.forEach { hw ->
                     FilterChip(
@@ -163,15 +163,15 @@ fun FilterBarSheet(
                         onClick = { onHistoryWindowChange(hw) },
                         label = { Text(hw.label, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = DockerNetColors.AmberAccent.copy(alpha = 0.22f),
-                            selectedLabelColor = DockerNetColors.AmberAccent,
+                            selectedContainerColor = ConTrackColors.AmberAccent.copy(alpha = 0.22f),
+                            selectedLabelColor = ConTrackColors.AmberAccent,
                         ),
                     )
                 }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Ports & Protokolle (${availablePortProtos.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextSecondary)
+                Text("Ports & Protokolle (${availablePortProtos.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.TextSecondary)
                 Row {
                     TextButton(onClick = onClearPortProtos) { Text("Alle", fontSize = 11.sp) }
                     TextButton(onClick = { onSelectProtocolOnly("tcp") }) { Text("Nur TCP", fontSize = 11.sp) }
@@ -186,7 +186,7 @@ fun FilterBarSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (checked) DockerNetColors.CyanInternal.copy(alpha = 0.12f) else DockerNetColors.Card)
+                            .background(if (checked) ConTrackColors.CyanInternal.copy(alpha = 0.12f) else ConTrackColors.Card)
                             .clickable { onTogglePortProto(opt.key) }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +196,7 @@ fun FilterBarSheet(
                             Checkbox(
                                 checked = checked,
                                 onCheckedChange = { onTogglePortProto(opt.key) },
-                                colors = CheckboxDefaults.colors(checkedColor = DockerNetColors.CyanInternal),
+                                colors = CheckboxDefaults.colors(checkedColor = ConTrackColors.CyanInternal),
                             )
                             Text(
                                 "${opt.protocol.uppercase()} :${opt.port}",
@@ -205,10 +205,10 @@ fun FilterBarSheet(
                                 fontWeight = FontWeight.Medium,
                             )
                             if (opt.serviceName != null) {
-                                BadgePill(opt.serviceName, DockerNetColors.CyanInternal)
+                                BadgePill(opt.serviceName, ConTrackColors.CyanInternal)
                             }
                         }
-                        BadgePill("${opt.totalCount}", if (opt.hasActive) DockerNetColors.EmeraldLive else DockerNetColors.AmberAccent)
+                        BadgePill("${opt.totalCount}", if (opt.hasActive) ConTrackColors.EmeraldLive else ConTrackColors.AmberAccent)
                     }
                 }
             }

@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "de.fisch981.dockernet"
+    namespace = "de.fisch981.contrack"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "de.fisch981.dockernet"
+        applicationId = "de.fisch981.contrack"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.2.0"
+        versionCode = 13
+        versionName = "1.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

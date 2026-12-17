@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.ui.screens
+package de.fisch981.contrack.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,9 +30,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.fisch981.dockernet.BuildConfig
-import de.fisch981.dockernet.ui.TopologyUiState
-import de.fisch981.dockernet.ui.theme.DockerNetColors
+import de.fisch981.contrack.BuildConfig
+import de.fisch981.contrack.ui.TopologyUiState
+import de.fisch981.contrack.ui.theme.ConTrackColors
 
 @Composable
 fun SettingsScreen(
@@ -47,23 +47,23 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DockerNetColors.CanvasBg)
+            .background(ConTrackColors.CanvasBg)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Server-Verbindung", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DockerNetColors.TextPrimary)
+        Text("Server-Verbindung", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ConTrackColors.TextPrimary)
 
         OutlinedTextField(
             value = urlDraft,
             onValueChange = { urlDraft = it },
-            label = { Text("DockerNet Server-URL") },
+            label = { Text("ConTrack Server-URL") },
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = DockerNetColors.CyanInternal,
-                unfocusedBorderColor = DockerNetColors.Border,
-                focusedTextColor = DockerNetColors.TextPrimary,
-                unfocusedTextColor = DockerNetColors.TextPrimary,
+                focusedBorderColor = ConTrackColors.CyanInternal,
+                unfocusedBorderColor = ConTrackColors.Border,
+                focusedTextColor = ConTrackColors.TextPrimary,
+                unfocusedTextColor = ConTrackColors.TextPrimary,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -71,7 +71,7 @@ fun SettingsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = { onSaveServerUrl(urlDraft) },
-                colors = ButtonDefaults.buttonColors(containerColor = DockerNetColors.CyanInternal, contentColor = DockerNetColors.CanvasBg),
+                colors = ButtonDefaults.buttonColors(containerColor = ConTrackColors.CyanInternal, contentColor = ConTrackColors.CanvasBg),
                 modifier = Modifier.weight(1f),
             ) {
                 Text("URL speichern", fontWeight = FontWeight.SemiBold)
@@ -79,7 +79,7 @@ fun SettingsScreen(
             Button(
                 onClick = { onTestHealth(urlDraft, state.settings.trustLocalTls) },
                 enabled = !state.healthCheckRunning,
-                colors = ButtonDefaults.buttonColors(containerColor = DockerNetColors.Card, contentColor = DockerNetColors.CyanInternal),
+                colors = ButtonDefaults.buttonColors(containerColor = ConTrackColors.Card, contentColor = ConTrackColors.CyanInternal),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(if (state.healthCheckRunning) "Prüfe..." else "Verbindung testen")
@@ -91,12 +91,12 @@ fun SettingsScreen(
                 text = state.healthCheckResult,
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
-                color = if (state.healthCheckResult.startsWith("OK")) DockerNetColors.EmeraldLive else DockerNetColors.RoseError,
+                color = if (state.healthCheckResult.startsWith("OK")) ConTrackColors.EmeraldLive else ConTrackColors.RoseError,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(DockerNetColors.Surface)
-                    .border(1.dp, DockerNetColors.Border, RoundedCornerShape(10.dp))
+                    .background(ConTrackColors.Surface)
+                    .border(1.dp, ConTrackColors.Border, RoundedCornerShape(10.dp))
                     .padding(12.dp),
             )
         }
@@ -119,14 +119,14 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(DockerNetColors.Surface)
-                .border(1.dp, DockerNetColors.Border, RoundedCornerShape(12.dp))
+                .background(ConTrackColors.Surface)
+                .border(1.dp, ConTrackColors.Border, RoundedCornerShape(12.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("DockerNet Android", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextSecondary)
-            Text("Paket: ${BuildConfig.APPLICATION_ID}", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextSecondary)
+            Text("ConTrack Android", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextSecondary)
+            Text("Paket: ${BuildConfig.APPLICATION_ID}", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextSecondary)
         }
     }
 }
@@ -142,20 +142,20 @@ private fun SettingToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Surface)
-            .border(1.dp, DockerNetColors.Border, RoundedCornerShape(12.dp))
+            .background(ConTrackColors.Surface)
+            .border(1.dp, ConTrackColors.Border, RoundedCornerShape(12.dp))
             .padding(12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = DockerNetColors.TextPrimary)
-            Text(subtitle, fontSize = 11.sp, color = DockerNetColors.TextSecondary)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ConTrackColors.TextPrimary)
+            Text(subtitle, fontSize = 11.sp, color = ConTrackColors.TextSecondary)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = DockerNetColors.CanvasBg, checkedTrackColor = DockerNetColors.CyanInternal),
+            colors = SwitchDefaults.colors(checkedThumbColor = ConTrackColors.CanvasBg, checkedTrackColor = ConTrackColors.CyanInternal),
         )
     }
 }

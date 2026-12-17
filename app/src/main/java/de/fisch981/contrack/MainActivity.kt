@@ -1,4 +1,4 @@
-package de.fisch981.dockernet
+package de.fisch981.contrack
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -43,27 +43,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import de.fisch981.dockernet.ui.ConnectionStatus
-import de.fisch981.dockernet.ui.InspectorTarget
-import de.fisch981.dockernet.ui.TopologyViewModel
-import de.fisch981.dockernet.ui.components.BadgePill
-import de.fisch981.dockernet.ui.components.FilterBarSheet
-import de.fisch981.dockernet.ui.components.InspectorBottomSheet
-import de.fisch981.dockernet.ui.screens.GraphScreen
-import de.fisch981.dockernet.ui.screens.NetworkAuditScreen
-import de.fisch981.dockernet.ui.screens.SettingsScreen
-import de.fisch981.dockernet.ui.screens.StacksScreen
-import de.fisch981.dockernet.ui.screens.TrafficScreen
-import de.fisch981.dockernet.ui.theme.DockerNetColors
-import de.fisch981.dockernet.ui.theme.DockerNetTheme
+import de.fisch981.contrack.ui.ConnectionStatus
+import de.fisch981.contrack.ui.InspectorTarget
+import de.fisch981.contrack.ui.TopologyViewModel
+import de.fisch981.contrack.ui.components.BadgePill
+import de.fisch981.contrack.ui.components.FilterBarSheet
+import de.fisch981.contrack.ui.components.InspectorBottomSheet
+import de.fisch981.contrack.ui.screens.GraphScreen
+import de.fisch981.contrack.ui.screens.NetworkAuditScreen
+import de.fisch981.contrack.ui.screens.SettingsScreen
+import de.fisch981.contrack.ui.screens.StacksScreen
+import de.fisch981.contrack.ui.screens.TrafficScreen
+import de.fisch981.contrack.ui.theme.ConTrackColors
+import de.fisch981.contrack.ui.theme.ConTrackTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DockerNetTheme {
-                DockerNetApp()
+            ConTrackTheme {
+                ConTrackApp()
             }
         }
     }
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
+fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
     val state by vm.uiState.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
     var filterSheetOpen by remember { mutableStateOf(false) }
@@ -84,20 +84,20 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
         else -> "OFFLINE"
     }
     val statusColor = when {
-        state.paused -> DockerNetColors.AmberAccent
-        state.connectionStatus == ConnectionStatus.MOCK -> DockerNetColors.AmberAccent
-        state.connectionStatus == ConnectionStatus.LIVE -> DockerNetColors.EmeraldLive
-        state.connectionStatus == ConnectionStatus.CONNECTING -> DockerNetColors.CyanInternal
-        else -> DockerNetColors.RoseError
+        state.paused -> ConTrackColors.AmberAccent
+        state.connectionStatus == ConnectionStatus.MOCK -> ConTrackColors.AmberAccent
+        state.connectionStatus == ConnectionStatus.LIVE -> ConTrackColors.EmeraldLive
+        state.connectionStatus == ConnectionStatus.CONNECTING -> ConTrackColors.CyanInternal
+        else -> ConTrackColors.RoseError
     }
 
     Scaffold(
-        containerColor = DockerNetColors.CanvasBg,
+        containerColor = ConTrackColors.CanvasBg,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = DockerNetColors.Surface,
-                    titleContentColor = DockerNetColors.TextPrimary,
+                    containerColor = ConTrackColors.Surface,
+                    titleContentColor = ConTrackColors.TextPrimary,
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,27 +110,27 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                         Icon(
                             imageVector = if (state.paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                             contentDescription = "Pause/Resume",
-                            tint = if (state.paused) DockerNetColors.EmeraldLive else DockerNetColors.AmberAccent,
+                            tint = if (state.paused) ConTrackColors.EmeraldLive else ConTrackColors.AmberAccent,
                         )
                     }
                     IconButton(onClick = { filterSheetOpen = true }) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = "Filter",
-                            tint = DockerNetColors.CyanInternal,
+                            tint = ConTrackColors.CyanInternal,
                         )
                     }
                 },
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = DockerNetColors.Surface) {
+            NavigationBar(containerColor = ConTrackColors.Surface) {
                 val navColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = DockerNetColors.CyanInternal,
-                    selectedTextColor = DockerNetColors.CyanInternal,
-                    indicatorColor = DockerNetColors.CyanInternal.copy(alpha = 0.16f),
-                    unselectedIconColor = DockerNetColors.TextSecondary,
-                    unselectedTextColor = DockerNetColors.TextSecondary,
+                    selectedIconColor = ConTrackColors.CyanInternal,
+                    selectedTextColor = ConTrackColors.CyanInternal,
+                    indicatorColor = ConTrackColors.CyanInternal.copy(alpha = 0.16f),
+                    unselectedIconColor = ConTrackColors.TextSecondary,
+                    unselectedTextColor = ConTrackColors.TextSecondary,
                 )
                 NavigationBarItem(
                     selected = selectedTab == 0,

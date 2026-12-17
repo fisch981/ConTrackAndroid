@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.data
+package de.fisch981.contrack.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -11,7 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dockernet_settings")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "contrack_settings")
 
 data class AppSettings(
     val serverUrl: String = "https://contrack.server1.lokal",

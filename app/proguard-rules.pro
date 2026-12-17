@@ -9,11 +9,11 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
--keep,includedescriptorclasses class de.fisch981.dockernet.data.**$$serializer { *; }
--keepclassmembers class de.fisch981.dockernet.data.** {
+-keep,includedescriptorclasses class de.fisch981.contrack.data.**$$serializer { *; }
+-keepclassmembers class de.fisch981.contrack.data.** {
     *** Companion;
 }
--keepclasseswithmembers class de.fisch981.dockernet.data.** {
+-keepclasseswithmembers class de.fisch981.contrack.data.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DockerNetAndroid"
+rootProject.name = "ConTrackAndroid"
 include(":app")

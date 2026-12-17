@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.data
+package de.fisch981.contrack.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

@@ -1,11 +1,11 @@
-package de.fisch981.dockernet.ui.theme
+package de.fisch981.contrack.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-object DockerNetColors {
+object ConTrackColors {
     val CanvasBg = Color(0xFF06090F)
     val Surface = Color(0xFF0D1320)
     val Card = Color(0xFF101829)
@@ -42,22 +42,22 @@ object DockerNetColors {
 }
 
 private val DarkColors = darkColorScheme(
-    primary = DockerNetColors.CyanInternal,
+    primary = ConTrackColors.CyanInternal,
     onPrimary = Color(0xFF03151B),
-    secondary = DockerNetColors.IndigoHist,
-    tertiary = DockerNetColors.PinkExternal,
-    background = DockerNetColors.CanvasBg,
-    onBackground = DockerNetColors.TextPrimary,
-    surface = DockerNetColors.Surface,
-    onSurface = DockerNetColors.TextPrimary,
-    surfaceVariant = DockerNetColors.Card,
-    onSurfaceVariant = DockerNetColors.TextSecondary,
-    outline = DockerNetColors.Border,
-    error = DockerNetColors.RoseError,
+    secondary = ConTrackColors.IndigoHist,
+    tertiary = ConTrackColors.PinkExternal,
+    background = ConTrackColors.CanvasBg,
+    onBackground = ConTrackColors.TextPrimary,
+    surface = ConTrackColors.Surface,
+    onSurface = ConTrackColors.TextPrimary,
+    surfaceVariant = ConTrackColors.Card,
+    onSurfaceVariant = ConTrackColors.TextSecondary,
+    outline = ConTrackColors.Border,
+    error = ConTrackColors.RoseError,
 )
 
 @Composable
-fun DockerNetTheme(content: @Composable () -> Unit) {
+fun ConTrackTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = DarkColors,
         content = content,

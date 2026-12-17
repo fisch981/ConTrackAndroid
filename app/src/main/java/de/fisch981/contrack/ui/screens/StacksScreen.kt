@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.ui.screens
+package de.fisch981.contrack.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,12 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.fisch981.dockernet.data.ContainerNode
-import de.fisch981.dockernet.data.GroupByMode
-import de.fisch981.dockernet.ui.InspectorTarget
-import de.fisch981.dockernet.ui.TopologyUiState
-import de.fisch981.dockernet.ui.components.BadgePill
-import de.fisch981.dockernet.ui.theme.DockerNetColors
+import de.fisch981.contrack.data.ContainerNode
+import de.fisch981.contrack.data.GroupByMode
+import de.fisch981.contrack.ui.InspectorTarget
+import de.fisch981.contrack.ui.TopologyUiState
+import de.fisch981.contrack.ui.components.BadgePill
+import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlin.math.roundToInt
 
 @Composable
@@ -65,32 +65,32 @@ fun StacksScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DockerNetColors.CanvasBg),
+            .background(ConTrackColors.CanvasBg),
     ) {
         // Search Bar
         OutlinedTextField(
             value = state.searchQuery,
             onValueChange = onSearchChange,
             singleLine = true,
-            placeholder = { Text("Container, Stack, IP filtern...", fontSize = 13.sp, color = DockerNetColors.TextSecondary) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = DockerNetColors.TextSecondary) },
+            placeholder = { Text("Container, Stack, IP filtern...", fontSize = 13.sp, color = ConTrackColors.TextSecondary) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ConTrackColors.TextSecondary) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (hasSearch) {
-                        BadgePill("${state.filtered.containers.size}", DockerNetColors.AmberAccent)
+                        BadgePill("${state.filtered.containers.size}", ConTrackColors.AmberAccent)
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Suche leeren", tint = DockerNetColors.TextSecondary)
+                            Icon(Icons.Default.Close, contentDescription = "Suche leeren", tint = ConTrackColors.TextSecondary)
                         }
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = DockerNetColors.AmberAccent,
-                unfocusedBorderColor = DockerNetColors.Border,
-                focusedContainerColor = DockerNetColors.Surface,
-                unfocusedContainerColor = DockerNetColors.Surface,
-                focusedTextColor = DockerNetColors.TextPrimary,
-                unfocusedTextColor = DockerNetColors.TextPrimary,
+                focusedBorderColor = ConTrackColors.AmberAccent,
+                unfocusedBorderColor = ConTrackColors.Border,
+                focusedContainerColor = ConTrackColors.Surface,
+                unfocusedContainerColor = ConTrackColors.Surface,
+                focusedTextColor = ConTrackColors.TextPrimary,
+                unfocusedTextColor = ConTrackColors.TextPrimary,
             ),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
@@ -112,8 +112,8 @@ fun StacksScreen(
                     onClick = { onGroupByChange(mode) },
                     label = { Text(mode.label, fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = DockerNetColors.IndigoHist.copy(alpha = 0.25f),
-                        selectedLabelColor = DockerNetColors.TextPrimary,
+                        selectedContainerColor = ConTrackColors.IndigoHist.copy(alpha = 0.25f),
+                        selectedLabelColor = ConTrackColors.TextPrimary,
                     ),
                 )
             }
@@ -132,21 +132,21 @@ fun StacksScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DockerNetColors.Surface)
-                            .border(1.dp, DockerNetColors.Border, RoundedCornerShape(12.dp))
+                            .background(ConTrackColors.Surface)
+                            .border(1.dp, ConTrackColors.Border, RoundedCornerShape(12.dp))
                             .clickable { collapsed[groupName] = !isCollapsed }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(groupName, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextPrimary)
-                            BadgePill("${members.size}", DockerNetColors.CyanInternal)
+                            Text(groupName, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary)
+                            BadgePill("${members.size}", ConTrackColors.CyanInternal)
                         }
                         Icon(
                             imageVector = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
                             contentDescription = null,
-                            tint = DockerNetColors.TextSecondary,
+                            tint = ConTrackColors.TextSecondary,
                         )
                     }
                 }
@@ -182,13 +182,13 @@ private fun ContainerCardItem(
         ?: container.networks.firstOrNull()?.ipAddress
         ?: "host"
 
-    val borderColor = if (isSearchMatch) DockerNetColors.AmberAccent else DockerNetColors.Border
+    val borderColor = if (isSearchMatch) ConTrackColors.AmberAccent else ConTrackColors.Border
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Card)
+            .background(ConTrackColors.Card)
             .border(if (isSearchMatch) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(12.dp),
@@ -200,26 +200,26 @@ private fun ContainerCardItem(
                     modifier = Modifier
                         .size(9.dp)
                         .clip(CircleShape)
-                        .background(if (isRunning) DockerNetColors.EmeraldLive else DockerNetColors.AmberAccent),
+                        .background(if (isRunning) ConTrackColors.EmeraldLive else ConTrackColors.AmberAccent),
                 )
-                Text(container.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(container.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (activeLinkCount > 0) BadgePill("$activeLinkCount aktiv", DockerNetColors.CyanInternal)
-                if (histLinkCount > 0) BadgePill("$histLinkCount hist", DockerNetColors.IndigoHist)
+                if (activeLinkCount > 0) BadgePill("$activeLinkCount aktiv", ConTrackColors.CyanInternal)
+                if (histLinkCount > 0) BadgePill("$histLinkCount hist", ConTrackColors.IndigoHist)
             }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(container.image, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(ip, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.CyanInternal, modifier = Modifier.padding(start = 8.dp))
+            Text(container.image, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(ip, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.CyanInternal, modifier = Modifier.padding(start = 8.dp))
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("CPU", fontSize = 10.sp, color = DockerNetColors.TextSecondary)
-                    Text("${"%.1f".format(container.stats.cpuPercent)}%", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextPrimary)
+                    Text("CPU", fontSize = 10.sp, color = ConTrackColors.TextSecondary)
+                    Text("${"%.1f".format(container.stats.cpuPercent)}%", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary)
                 }
                 LinearProgressIndicator(
                     progress = { (container.stats.cpuPercent / 100.0).toFloat().coerceIn(0.03f, 1f) },
@@ -227,14 +227,14 @@ private fun ContainerCardItem(
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = DockerNetColors.CyanInternal,
-                    trackColor = DockerNetColors.Border,
+                    color = ConTrackColors.CyanInternal,
+                    trackColor = ConTrackColors.Border,
                 )
             }
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("RAM", fontSize = 10.sp, color = DockerNetColors.TextSecondary)
-                    Text("${container.stats.memoryMb.roundToInt()} MB", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextPrimary)
+                    Text("RAM", fontSize = 10.sp, color = ConTrackColors.TextSecondary)
+                    Text("${container.stats.memoryMb.roundToInt()} MB", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary)
                 }
                 LinearProgressIndicator(
                     progress = { (container.stats.memoryPercent / 100.0).toFloat().coerceIn(0.03f, 1f) },
@@ -242,8 +242,8 @@ private fun ContainerCardItem(
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = DockerNetColors.IndigoHist,
-                    trackColor = DockerNetColors.Border,
+                    color = ConTrackColors.IndigoHist,
+                    trackColor = ConTrackColors.Border,
                 )
             }
         }

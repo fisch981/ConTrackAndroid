@@ -1,4 +1,4 @@
-package de.fisch981.dockernet.ui.components
+package de.fisch981.contrack.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,10 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.fisch981.dockernet.data.TopologySnapshot
-import de.fisch981.dockernet.data.WellKnownPorts
-import de.fisch981.dockernet.ui.InspectorTarget
-import de.fisch981.dockernet.ui.theme.DockerNetColors
+import de.fisch981.contrack.data.TopologySnapshot
+import de.fisch981.contrack.data.WellKnownPorts
+import de.fisch981.contrack.ui.InspectorTarget
+import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -52,8 +52,8 @@ fun InspectorBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = DockerNetColors.Surface,
-        contentColor = DockerNetColors.TextPrimary,
+        containerColor = ConTrackColors.Surface,
+        contentColor = ConTrackColors.TextPrimary,
     ) {
         Column(
             modifier = Modifier
@@ -69,27 +69,27 @@ fun InspectorBottomSheet(
                     val externalEdges = relatedEdges.filter { it.isExternal }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(c.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DockerNetColors.TextPrimary)
-                        BadgePill(c.state.uppercase(), DockerNetColors.EmeraldLive)
+                        Text(c.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ConTrackColors.TextPrimary)
+                        BadgePill(c.state.uppercase(), ConTrackColors.EmeraldLive)
                     }
 
                     InfoCard {
                         KeyValueRow("Image", c.image, mono = true)
-                        KeyValueRow("Stack", c.stack.ifBlank { "standalone" }, valueColor = DockerNetColors.IndigoHist, mono = true)
-                        KeyValueRow("Status", c.status, valueColor = DockerNetColors.EmeraldLive)
+                        KeyValueRow("Stack", c.stack.ifBlank { "standalone" }, valueColor = ConTrackColors.IndigoHist, mono = true)
+                        KeyValueRow("Status", c.status, valueColor = ConTrackColors.EmeraldLive)
                         KeyValueRow("ID / PID", "${c.shortId} / ${c.pid}", mono = true)
-                        KeyValueRow("CPU / RAM", "${"%.1f".format(c.stats.cpuPercent)}%  •  ${c.stats.memoryMb.roundToInt()} MB", valueColor = DockerNetColors.CyanInternal, mono = true)
+                        KeyValueRow("CPU / RAM", "${"%.1f".format(c.stats.cpuPercent)}%  •  ${c.stats.memoryMb.roundToInt()} MB", valueColor = ConTrackColors.CyanInternal, mono = true)
                     }
 
                     InfoCard(title = "Docker-Netzwerke (${c.networks.size})") {
                         c.networks.forEach { n ->
-                            KeyValueRow(n.networkName, n.ipAddress.ifBlank { "—" }, valueColor = DockerNetColors.CyanInternal, mono = true)
+                            KeyValueRow(n.networkName, n.ipAddress.ifBlank { "—" }, valueColor = ConTrackColors.CyanInternal, mono = true)
                         }
                     }
 
                     InfoCard(title = "Offene Ports & Sockets") {
                         if (c.ports.isEmpty() && c.listeningPorts.isEmpty()) {
-                            Text("Keine exponierten Ports", fontSize = 12.sp, color = DockerNetColors.TextSecondary)
+                            Text("Keine exponierten Ports", fontSize = 12.sp, color = ConTrackColors.TextSecondary)
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 c.ports.forEach { p ->
@@ -97,24 +97,24 @@ fun InspectorBottomSheet(
                                         if (p.hostPort != null) append("${p.hostPort}→")
                                         append("${p.containerPort}/${p.protocol}")
                                     }
-                                    BadgePill(label, DockerNetColors.CyanInternal)
+                                    BadgePill(label, ConTrackColors.CyanInternal)
                                 }
                                 c.listeningPorts.forEach { lp ->
-                                    BadgePill("LISTEN $lp", DockerNetColors.EmeraldLive)
+                                    BadgePill("LISTEN $lp", ConTrackColors.EmeraldLive)
                                 }
                             }
                         }
                     }
 
                     if (externalEdges.isNotEmpty()) {
-                        InfoCard(title = "Ziel-Domains (${externalEdges.size})", borderColor = DockerNetColors.PinkExternal.copy(alpha = 0.4f)) {
+                        InfoCard(title = "Ziel-Domains (${externalEdges.size})", borderColor = ConTrackColors.PinkExternal.copy(alpha = 0.4f)) {
                             externalEdges.forEach { e ->
                                 val svc = WellKnownPorts.getServiceName(e.protocol, e.targetPort)
                                 val portStr = ":${e.targetPort}/${e.protocol}" + (if (svc != null) " ($svc)" else "")
                                 ClickableLinkRow(
                                     label = e.targetHostname ?: e.targetIp,
                                     trailing = portStr,
-                                    trailingColor = if (e.isActive) DockerNetColors.PinkExternal else DockerNetColors.AmberAccent,
+                                    trailingColor = if (e.isActive) ConTrackColors.PinkExternal else ConTrackColors.AmberAccent,
                                     onClick = { onSelectEdgeId(e.id) },
                                 )
                             }
@@ -123,21 +123,21 @@ fun InspectorBottomSheet(
 
                     InfoCard(title = "Mounts (${c.mounts.size})") {
                         if (c.mounts.isEmpty()) {
-                            Text("Keine Mounts", fontSize = 12.sp, color = DockerNetColors.TextSecondary)
+                            Text("Keine Mounts", fontSize = 12.sp, color = ConTrackColors.TextSecondary)
                         } else {
                             c.mounts.forEach { m ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(DockerNetColors.CanvasBg)
+                                        .background(ConTrackColors.CanvasBg)
                                         .padding(8.dp),
                                 ) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(m.destination, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        BadgePill(if (m.rw) "RW" else "RO", if (m.rw) DockerNetColors.AmberAccent else DockerNetColors.EmeraldLive)
+                                        Text(m.destination, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        BadgePill(if (m.rw) "RW" else "RO", if (m.rw) ConTrackColors.AmberAccent else ConTrackColors.EmeraldLive)
                                     }
-                                    Text("← ${m.source}", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("← ${m.source}", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -145,7 +145,7 @@ fun InspectorBottomSheet(
 
                     InfoCard(title = "Verbindungen (${relatedEdges.size})") {
                         if (relatedEdges.isEmpty()) {
-                            Text("Keine Verbindungen", fontSize = 12.sp, color = DockerNetColors.TextSecondary)
+                            Text("Keine Verbindungen", fontSize = 12.sp, color = ConTrackColors.TextSecondary)
                         } else {
                             relatedEdges.forEach { e ->
                                 val dir = if (e.source == c.id) "→" else "←"
@@ -154,10 +154,10 @@ fun InspectorBottomSheet(
                                 else containerNames[e.source] ?: e.source
                                 val age = if (!e.isActive) " • vor ${WellKnownPorts.formatRelativeAge(e.lastSeen)}" else ""
                                 val color = when {
-                                    e.isActive && e.isExternal -> DockerNetColors.PinkExternal
-                                    e.isActive -> DockerNetColors.CyanInternal
-                                    e.isExternal -> DockerNetColors.AmberAccent
-                                    else -> DockerNetColors.IndigoHist
+                                    e.isActive && e.isExternal -> ConTrackColors.PinkExternal
+                                    e.isActive -> ConTrackColors.CyanInternal
+                                    e.isExternal -> ConTrackColors.AmberAccent
+                                    else -> ConTrackColors.IndigoHist
                                 }
                                 ClickableLinkRow(
                                     label = "$dir $peer",
@@ -180,7 +180,7 @@ fun InspectorBottomSheet(
                         Text("Verbindungsdetails", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         BadgePill(
                             if (e.isActive) "AKTIV" else "HISTORISCH",
-                            if (e.isActive) DockerNetColors.EmeraldLive else DockerNetColors.AmberAccent,
+                            if (e.isActive) ConTrackColors.EmeraldLive else ConTrackColors.AmberAccent,
                         )
                     }
 
@@ -188,15 +188,15 @@ fun InspectorBottomSheet(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = srcName,
-                                color = DockerNetColors.CyanInternal,
+                                color = ConTrackColors.CyanInternal,
                                 fontWeight = FontWeight.SemiBold,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = Modifier.clickable { onSelectContainerId(e.source) },
                             )
-                            Text("→", color = DockerNetColors.TextSecondary)
+                            Text("→", color = ConTrackColors.TextSecondary)
                             Text(
                                 text = dstName,
-                                color = if (e.isExternal) DockerNetColors.PinkExternal else DockerNetColors.CyanInternal,
+                                color = if (e.isExternal) ConTrackColors.PinkExternal else ConTrackColors.CyanInternal,
                                 fontWeight = FontWeight.SemiBold,
                                 fontFamily = FontFamily.Monospace,
                                 modifier = if (!e.isExternal) Modifier.clickable { onSelectContainerId(e.target) } else Modifier,
@@ -205,14 +205,14 @@ fun InspectorBottomSheet(
                     }
 
                     InfoCard {
-                        KeyValueRow("Protokoll / Status", "${e.protocol.uppercase()} • ${e.state}" + (if (svc != null) " ($svc)" else ""), valueColor = DockerNetColors.EmeraldLive, mono = true)
+                        KeyValueRow("Protokoll / Status", "${e.protocol.uppercase()} • ${e.state}" + (if (svc != null) " ($svc)" else ""), valueColor = ConTrackColors.EmeraldLive, mono = true)
                         KeyValueRow("Quelle", "${e.sourceIp}:${e.sourcePort}", mono = true)
                         KeyValueRow("Ziel-IP & Port", "${e.targetIp}:${e.targetPort}", mono = true)
                         if (!e.targetHostname.isNullOrBlank()) {
-                            KeyValueRow("Ziel-Domain (rDNS)", e.targetHostname, valueColor = DockerNetColors.PinkExternal, mono = true)
+                            KeyValueRow("Ziel-Domain (rDNS)", e.targetHostname, valueColor = ConTrackColors.PinkExternal, mono = true)
                         }
                         if (!e.networkName.isNullOrBlank()) {
-                            KeyValueRow("Docker-Netzwerk", e.networkName, valueColor = DockerNetColors.CyanInternal, mono = true)
+                            KeyValueRow("Docker-Netzwerk", e.networkName, valueColor = ConTrackColors.CyanInternal, mono = true)
                         }
                         KeyValueRow("Sockets", e.count.toString(), mono = true)
                         if (e.firstSeen.isNotBlank()) {
@@ -233,12 +233,12 @@ fun InspectorBottomSheet(
                         Text(ext.hostname ?: ext.ip, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         BadgePill(
                             if (!ext.isActive) "HIST" else if (ext.isPrivate) "LAN" else "INTERNET",
-                            if (!ext.isActive || ext.isPrivate) DockerNetColors.AmberAccent else DockerNetColors.PinkExternal,
+                            if (!ext.isActive || ext.isPrivate) ConTrackColors.AmberAccent else ConTrackColors.PinkExternal,
                         )
                     }
 
                     InfoCard {
-                        KeyValueRow("Reverse-DNS Domain", ext.hostname ?: "Nicht aufgelöst", valueColor = DockerNetColors.PinkExternal, mono = true)
+                        KeyValueRow("Reverse-DNS Domain", ext.hostname ?: "Nicht aufgelöst", valueColor = ConTrackColors.PinkExternal, mono = true)
                         KeyValueRow("IP-Adresse", ext.ip, mono = true)
                         KeyValueRow("Ziel-Ports", ext.ports.joinToString(", ") { ":$it" }, mono = true)
                     }
@@ -248,7 +248,7 @@ fun InspectorBottomSheet(
                             ClickableLinkRow(
                                 label = containerNames[e.source] ?: e.source,
                                 trailing = ":${e.targetPort}/${e.protocol}",
-                                trailingColor = if (e.isActive) DockerNetColors.PinkExternal else DockerNetColors.AmberAccent,
+                                trailingColor = if (e.isActive) ConTrackColors.PinkExternal else ConTrackColors.AmberAccent,
                                 onClick = { onSelectContainerId(e.source) },
                             )
                         }
@@ -263,20 +263,20 @@ fun InspectorBottomSheet(
 @Composable
 private fun InfoCard(
     title: String? = null,
-    borderColor: Color = DockerNetColors.Border,
+    borderColor: Color = ConTrackColors.Border,
     content: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(DockerNetColors.Card)
+            .background(ConTrackColors.Card)
             .border(1.dp, borderColor, RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (title != null) {
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextPrimary)
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ConTrackColors.TextPrimary)
         }
         content()
     }
@@ -286,7 +286,7 @@ private fun InfoCard(
 private fun KeyValueRow(
     key: String,
     value: String,
-    valueColor: Color = DockerNetColors.TextPrimary,
+    valueColor: Color = ConTrackColors.TextPrimary,
     mono: Boolean = false,
 ) {
     Row(
@@ -294,7 +294,7 @@ private fun KeyValueRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(key, fontSize = 12.sp, color = DockerNetColors.TextSecondary)
+        Text(key, fontSize = 12.sp, color = ConTrackColors.TextSecondary)
         Text(
             text = value,
             fontSize = 12.sp,
@@ -318,13 +318,13 @@ private fun ClickableLinkRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(DockerNetColors.CanvasBg)
+            .background(ConTrackColors.CanvasBg)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = DockerNetColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(label, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(trailing, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = trailingColor)
     }
 }

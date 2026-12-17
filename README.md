@@ -45,7 +45,7 @@ Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den Gi
 - **Homelab TLS & Mock Mode:** Configurable server URL, optional trust for local self-signed TLS certificates (`*.server1.lokal`), `/api/health` check, and built-in offline mock mode.
 
 ### 📥 Download & Installation
-The latest signed release APK (`DockerNet-release.apk`) is available on GitHub Releases:
+The latest signed release APK (`ConTrack-release.apk`) is available on GitHub Releases:
 - **[Download Latest Release](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
 
 ### 🛠️ Development & Build
