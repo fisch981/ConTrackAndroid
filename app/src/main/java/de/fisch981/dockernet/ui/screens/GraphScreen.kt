@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -343,7 +342,6 @@ private fun buildRoundedOrthogonalPath(
 fun GraphScreen(
     state: TopologyUiState,
     onGroupByChange: (GroupByMode) -> Unit,
-    onToggleGroupInternet: () -> Unit,
     onToggleMultiSelect: () -> Unit,
     onToggleNodeSelect: (String) -> Unit,
     onToggleIsolate: () -> Unit,
@@ -1571,15 +1569,8 @@ fun GraphScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GraphToolbarButton(
-                icon = Icons.Default.Public,
-                label = "Internet",
-                active = state.groupInternet,
-                onClick = onToggleGroupInternet,
-                modifier = Modifier.weight(1f),
-            )
-            GraphToolbarButton(
                 icon = Icons.Default.Layers,
-                label = "Auswahl",
+                label = "Mehrfachauswahl",
                 active = state.multiSelectMode,
                 onClick = onToggleMultiSelect,
                 modifier = Modifier.weight(1f),

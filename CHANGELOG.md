@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.1.3] - 2026-12-17
+
+### Deutsch
+- Option zum Bündeln öffentlicher Internet-Ziele (Internet-Block) aus der Graph-Leiste in das Filter-Menü verschoben.
+
+### English
+- Moved the collapse-internet (Internet Block) toggle from the Graph bottom bar into the Filter sheet.
+
 ## [1.1.2] - 2026-12-17
 
 ### Deutsch

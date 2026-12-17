@@ -11,15 +11,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,11 +49,13 @@ fun FilterBarSheet(
     visible: Boolean,
     groupBy: GroupByMode,
     filterMode: FilterMode,
+    groupInternet: Boolean,
     historyWindow: HistoryWindow,
     selectedPortProtos: Set<String>,
     availablePortProtos: List<PortProtoOption>,
     onGroupByChange: (GroupByMode) -> Unit,
     onFilterModeChange: (FilterMode) -> Unit,
+    onToggleGroupInternet: () -> Unit,
     onHistoryWindowChange: (HistoryWindow) -> Unit,
     onTogglePortProto: (String) -> Unit,
     onSelectProtocolOnly: (String) -> Unit,
@@ -100,6 +108,51 @@ fun FilterBarSheet(
                         ),
                     )
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (groupInternet) DockerNetColors.CyanInternal.copy(alpha = 0.12f) else DockerNetColors.Card)
+                    .clickable { onToggleGroupInternet() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Public,
+                        contentDescription = null,
+                        tint = if (groupInternet) DockerNetColors.CyanInternal else DockerNetColors.TextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Internet-Ziele bündeln",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DockerNetColors.TextPrimary,
+                        )
+                        Text(
+                            text = "Öffentliche Ziele als ein Block",
+                            fontSize = 11.sp,
+                            color = DockerNetColors.TextSecondary,
+                        )
+                    }
+                }
+                Switch(
+                    checked = groupInternet,
+                    onCheckedChange = { onToggleGroupInternet() },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = DockerNetColors.CanvasBg,
+                        checkedTrackColor = DockerNetColors.CyanInternal,
+                    ),
+                )
             }
 
             Text("Zeitraum vergangener Verbindungen", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DockerNetColors.TextSecondary)
