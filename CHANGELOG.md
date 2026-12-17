@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.1.0] - 2026-12-17
+
+### Deutsch
+- Netzwerk- & Isolations-Audit aus der Web-GUI als eigenen, mobil-optimierten Tab (Audit) integriert: Isolations-Status mit aufklappbaren Karten, Netz-Paare, blockierte Routen/Verbindungsversuche, Zeitraum-Auswahl bis 7 Tage und direkter Sprung in den Graph.
+
+### English
+- Integrated the Web GUI Network & Isolation Audit as a dedicated mobile-optimized Audit tab: isolation reports with expandable cards, cross-network pairs, blocked routes/attempts, up to 7-day audit window, and direct Show-in-Graph jump.
+
 ## [1.0.6] - 2026-12-17
 
 ### Deutsch

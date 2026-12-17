@@ -15,7 +15,8 @@
 ### ⚡ Funktionen
 - **Container (Standardansicht):** Aufklappbare Compose-Stacks, Netze, Images oder flache Liste mit Live-CPU/RAM-Balken, Status-Badges und direkter Suchfilterung.
 - **Hardware-beschleunigter Topologie-Graph (Compose Canvas):** Direkter Darstellungs-Umschalter (`Stacks`, `Netze`, `Images`, `Flach`), kreuzungsarmes DAG-/Barycenter-Layout wie in der Web-GUI, rechtwinkliges Smooth-Step-Routing mit gepackten Korridor-Bahnen, nicht-blockierende Knoten-Auswahl (Fokus-Leiste mit *Details*-Button), Touch-Mehrfachauswahl sowie kollisionsfreie Label-Pills.
-- **Live- & Historien-Traffic-Feed:** Einstellbarer Zeitraum (`Nur Live` bis `24 Std`), Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) und dynamischer Port/Protokoll-Filter, die jeweils echte Teilmengen filtern (inkl. Dienstnamen wie `HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`).
+- **Live- & Historien-Traffic-Feed:** Einstellbarer Zeitraum (`Nur Live` bis `7 Tage`), Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) und dynamischer Port/Protokoll-Filter, die jeweils echte Teilmengen filtern (inkl. Dienstnamen wie `HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`).
+- **Netzwerk- & Isolations-Audit (Mobil-optimiert):** Eigener Audit-Tab mit horizontaler KPI-Filterleiste (`Netze`, `Isolierbar`, `Internal`, `Paare`, `Blockiert`), aufklappbaren Isolations-Karten, netzwerkübergreifenden Bridge-Paaren, Erkennung blockierter Routen/Verbindungsversuche (`OutNoRoutes`, `AttemptFails`, `SYN_SENT`) sowie direktem *Im Graph*-Sprung.
 - **Inspector-Details:** Tippen auf Container, Verbindungen oder externe Ziele öffnet ein Bottom-Sheet mit offenen Ports, Reverse-DNS-Domains, Mounts (`RO`/`RW`) und Zeitstempeln.
 - **Heimnetz- & Mock-Modus:** Konfigurierbare Server-URL, optionale Akzeptanz lokaler Self-Signed-TLS-Zertifikate (`*.server1.lokal`), `/api/health`-Verbindungstest sowie eingebauter Offline-Mock-Modus.
 
@@ -38,7 +39,8 @@ Die aktuellste signierte Release-APK (`DockerNet-release.apk`) steht unter den G
 ### ⚡ Features
 - **Container (Default View):** Collapsible Compose stacks, networks, images, or flat list with live CPU/RAM gauges, status badges, and live search filtering.
 - **Hardware-Accelerated Topology Graph (Compose Canvas):** Inline view mode switcher (`Stacks`, `Netze`, `Images`, `Flach`), Web-GUI-style DAG/barycenter layout to minimize crossings, orthogonal smooth-step routing with interval-packed corridor tracks, non-blocking node focus pill with a *Details* button, touch multi-select, and collision-free label pills.
-- **Live & Historical Traffic Feed:** Configurable history window (`Live only` up to `24h`), direction filters (`All`, `Active`, `Internal only`, `External`), and dynamic port/protocol filtering that truly filters matching nodes and edges (with service labels such as `HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`).
+- **Live & Historical Traffic Feed:** Configurable history window (`Live only` up to `7d`), direction filters (`All`, `Active`, `Internal only`, `External`), and dynamic port/protocol filtering that truly filters matching nodes and edges (with service labels such as `HTTPS`, `QUIC`, `DNS`, `PostgreSQL`, `Redis`).
+- **Network & Isolation Audit (Mobile-Optimized):** Dedicated Audit tab with horizontal KPI filter strip (`Netze`, `Isolierbar`, `Internal`, `Paare`, `Blockiert`), expandable isolation cards, cross-network bridge pairs, blocked route/connection detection (`OutNoRoutes`, `AttemptFails`, `SYN_SENT`), and direct *Im Graph* jump.
 - **Detail Inspector:** Tap any container, connection, or external target to inspect open ports, reverse-DNS domains, mounts (`RO`/`RW`), and timestamps.
 - **Homelab TLS & Mock Mode:** Configurable server URL, optional trust for local self-signed TLS certificates (`*.server1.lokal`), `/api/health` check, and built-in offline mock mode.
 

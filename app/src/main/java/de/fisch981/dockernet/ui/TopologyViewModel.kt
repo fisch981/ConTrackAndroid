@@ -490,6 +490,18 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
         recompute()
     }
 
+    fun showNodesInGraph(nodeIds: Collection<String>) {
+        val ids = nodeIds.toSet()
+        _uiState.update {
+            it.copy(
+                selectedNodeIds = ids,
+                isolateSelected = ids.size >= 2,
+                multiSelectMode = ids.size >= 2,
+            )
+        }
+        recompute()
+    }
+
     fun inspect(target: InspectorTarget?) {
         _uiState.update { it.copy(inspectorTarget = target) }
     }

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +50,7 @@ import de.fisch981.dockernet.ui.components.BadgePill
 import de.fisch981.dockernet.ui.components.FilterBarSheet
 import de.fisch981.dockernet.ui.components.InspectorBottomSheet
 import de.fisch981.dockernet.ui.screens.GraphScreen
+import de.fisch981.dockernet.ui.screens.NetworkAuditScreen
 import de.fisch981.dockernet.ui.screens.SettingsScreen
 import de.fisch981.dockernet.ui.screens.StacksScreen
 import de.fisch981.dockernet.ui.screens.TrafficScreen
@@ -154,6 +156,13 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                 NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
+                    label = { Text("Audit", fontSize = 11.sp) },
+                    colors = navColors,
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text("Setup", fontSize = 11.sp) },
                     colors = navColors,
@@ -186,6 +195,13 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                     state = state,
                     onFilterModeChange = vm::setFilterMode,
                     onInspect = vm::inspect,
+                )
+                3 -> NetworkAuditScreen(
+                    state = state,
+                    onShowInGraph = { ids ->
+                        vm.showNodesInGraph(ids)
+                        selectedTab = 1
+                    },
                 )
                 else -> SettingsScreen(
                     state = state,
