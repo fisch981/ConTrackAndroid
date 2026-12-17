@@ -101,7 +101,7 @@ fun DockerNetApp(vm: TopologyViewModel = viewModel()) {
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("DOCKERNET", fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        Text("CONTRACK", fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                         BadgePill(statusText, statusColor)
                     }
                 },

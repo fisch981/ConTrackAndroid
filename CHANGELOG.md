@@ -4,6 +4,14 @@ All notable changes to DockerNet Android will be documented in this file.
 
 ---
 
+## [1.2.0] - 2026-12-17
+
+### Deutsch
+- Umbenennung zu ConTrack inkl. neuer Standard-Server-URL (https://contrack.server1.lokal) und automatischer Migration bestehender URL-Einstellungen.
+
+### English
+- Rebranded app to ConTrack with new default server URL (https://contrack.server1.lokal) and automatic migration of existing URL settings.
+
 ## [1.1.4] - 2026-12-17
 
 ### Deutsch

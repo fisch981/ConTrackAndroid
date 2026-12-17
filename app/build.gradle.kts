@@ -13,8 +13,8 @@ android {
         applicationId = "de.fisch981.dockernet"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.1.4"
+        versionCode = 12
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -67,7 +67,7 @@ android {
         if (buildType.name == "release") {
             outputs.all {
                 val output = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
-                output?.outputFileName = "DockerNet-release.apk"
+                output?.outputFileName = "ConTrack-release.apk"
             }
         }
     }

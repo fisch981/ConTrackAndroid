@@ -1,4 +1,4 @@
-# DockerNet (Android)
+# ConTrack (Android)
 
 [Deutsch](#-deutsch) | [English](#-english)
 
@@ -10,7 +10,7 @@
 
 ## 🇩🇪 Deutsch
 
-**DockerNet** für Android ist ein nativer Jetpack-Compose-Client für den DockerNet-Topologie-Server (`https://dockernet.server1.lokal`). Die App visualisiert laufende Docker-Container, Compose-Stacks, Netzwerke sowie aktive und historische TCP/UDP-Verbindungen in Echtzeit.
+**ConTrack** für Android ist ein nativer Jetpack-Compose-Client für den ConTrack-Topologie-Server (`https://contrack.server1.lokal`). Die App visualisiert laufende Docker-Container, Compose-Stacks, Netzwerke sowie aktive und historische TCP/UDP-Verbindungen in Echtzeit.
 
 ### ⚡ Funktionen
 - **Container (Standardansicht):** Aufklappbare Compose-Stacks, Netze, Images oder flache Liste mit Live-CPU/RAM-Balken, Status-Badges und direkter Suchfilterung.
@@ -21,7 +21,7 @@
 - **Heimnetz- & Mock-Modus:** Konfigurierbare Server-URL, optionale Akzeptanz lokaler Self-Signed-TLS-Zertifikate (`*.server1.lokal`), `/api/health`-Verbindungstest sowie eingebauter Offline-Mock-Modus.
 
 ### 📥 Download & Installation
-Die aktuellste signierte Release-APK (`DockerNet-release.apk`) steht unter den GitHub Releases bereit:
+Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den GitHub Releases bereit:
 - **[Neueste Version herunterladen](https://github.com/fisch981/DockerNetAndroid/releases/latest)**
 
 ### 🛠️ Entwicklung & Build
@@ -34,7 +34,7 @@ Die aktuellste signierte Release-APK (`DockerNet-release.apk`) steht unter den G
 
 ## 🇬🇧 English
 
-**DockerNet** for Android is a native Jetpack Compose client for the DockerNet topology server (`https://dockernet.server1.lokal`). It visualizes running Docker containers, Compose stacks, networks, and active/historical TCP/UDP connections in real time.
+**ConTrack** for Android is a native Jetpack Compose client for the ConTrack topology server (`https://contrack.server1.lokal`). It visualizes running Docker containers, Compose stacks, networks, and active/historical TCP/UDP connections in real time.
 
 ### ⚡ Features
 - **Container (Default View):** Collapsible Compose stacks, networks, images, or flat list with live CPU/RAM gauges, status badges, and live search filtering.

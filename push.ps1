@@ -66,7 +66,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Gradle assembleRelease fehlgeschlagen!"
 }
 
-$apkFile = Join-Path $PSScriptRoot "app\build\outputs\apk\release\DockerNet-release.apk"
+$apkFile = Join-Path $PSScriptRoot "app\build\outputs\apk\release\ConTrack-release.apk"
 if (-not (Test-Path $apkFile)) {
     $fallbackApk = Join-Path $PSScriptRoot "app\build\outputs\apk\release\app-release.apk"
     if (Test-Path $fallbackApk) {
@@ -89,7 +89,7 @@ $exists = ($LASTEXITCODE -eq 0)
 $ErrorActionPreference = $prevEap
 
 if ($exists) {
-    gh release upload "v$newName" "${apkFile}#DockerNet-release.apk" --clobber
+    gh release upload "v$newName" "${apkFile}#ConTrack-release.apk" --clobber
 } else {
-    gh release create "v$newName" "${apkFile}#DockerNet-release.apk" --title "v$newName" --notes "$ChangeSummary / $ChangeSummaryEn"
+    gh release create "v$newName" "${apkFile}#ConTrack-release.apk" --title "v$newName" --notes "$ChangeSummary / $ChangeSummaryEn"
 }

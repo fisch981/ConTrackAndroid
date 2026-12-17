@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dockernet_settings")
 
 data class AppSettings(
-    val serverUrl: String = "https://dockernet.server1.lokal",
+    val serverUrl: String = "https://contrack.server1.lokal",
     val trustLocalTls: Boolean = true,
     val mockMode: Boolean = false,
     val defaultHistorySeconds: Long = 300L,
@@ -31,8 +31,13 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        val rawUrl = prefs[Keys.SERVER_URL]
+        val migratedUrl = when (rawUrl) {
+            null, "", "https://dockernet.server1.lokal" -> "https://contrack.server1.lokal"
+            else -> rawUrl
+        }
         AppSettings(
-            serverUrl = prefs[Keys.SERVER_URL] ?: "https://dockernet.server1.lokal",
+            serverUrl = migratedUrl,
             trustLocalTls = prefs[Keys.TRUST_LOCAL_TLS] ?: true,
             mockMode = prefs[Keys.MOCK_MODE] ?: false,
             defaultHistorySeconds = prefs[Keys.DEFAULT_HISTORY_SECONDS] ?: 300L,
