@@ -12,6 +12,8 @@
 
 **ConTrack** für Android ist ein nativer Jetpack-Compose-Client für den [ConTrack](https://github.com/fisch981/ConTrack)-Topologie-Server. Die App visualisiert laufende Docker-Container, Compose-Stacks, Netzwerke sowie aktive und historische TCP/UDP-Verbindungen in Echtzeit.
 
+📖 **[Ausführliche Anleitung (Deutsch)](docs/GUIDE_DE.md)**
+
 ### ⚡ Funktionen
 - **Container (Standardansicht):** Aufklappbare Compose-Stacks, Netze, Images oder flache Liste mit Live-CPU/RAM-Balken, Status-Badges und direkter Suchfilterung.
 - **Hardware-beschleunigter Topologie-Graph (Compose Canvas):** Direkter Darstellungs-Umschalter (`Stacks`, `Netze`, `Images`, `Flach`), kreuzungsarmes DAG-/Barycenter-Layout wie in der Web-GUI, rechtwinkliges Smooth-Step-Routing mit gepackten Korridor-Bahnen, nicht-blockierende Knoten-Auswahl (Fokus-Leiste mit *Details*-Button), Touch-Mehrfachauswahl sowie kollisionsfreie Label-Pills.
@@ -36,6 +38,8 @@ Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den Gi
 
 **ConTrack** for Android is a native Jetpack Compose client for the [ConTrack](https://github.com/fisch981/ConTrack) topology server. It visualizes running Docker containers, Compose stacks, networks, and active/historical TCP/UDP connections in real time.
 
+📖 **[Detailed User Guide (English)](docs/GUIDE_EN.md)**
+
 ### ⚡ Features
 - **Container (Default View):** Collapsible Compose stacks, networks, images, or flat list with live CPU/RAM gauges, status badges, and live search filtering.
 - **Hardware-Accelerated Topology Graph (Compose Canvas):** Inline view mode switcher (`Stacks`, `Netze`, `Images`, `Flach`), Web-GUI-style DAG/barycenter layout to minimize crossings, orthogonal smooth-step routing with interval-packed corridor tracks, non-blocking node focus pill with a *Details* button, touch multi-select, and collision-free label pills.
@@ -57,7 +61,7 @@ The latest signed release APK (`ConTrack-release.apk`) is available on GitHub Re
 ---
 
 ## 📄 Lizenz / License
-Privates Projekt / Private Project – © fisch981
+MIT License – siehe [LICENSE](LICENSE)
 
 ---
 

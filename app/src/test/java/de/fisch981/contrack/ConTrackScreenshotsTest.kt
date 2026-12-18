@@ -11,6 +11,7 @@ import de.fisch981.contrack.ui.TopologyFilterEngine
 import de.fisch981.contrack.ui.TopologyUiState
 import de.fisch981.contrack.ui.screens.GraphScreen
 import de.fisch981.contrack.ui.screens.NetworkAuditScreen
+import de.fisch981.contrack.ui.screens.SettingsScreen
 import de.fisch981.contrack.ui.screens.StacksScreen
 import de.fisch981.contrack.ui.screens.TrafficScreen
 import de.fisch981.contrack.ui.theme.ConTrackTheme
@@ -100,6 +101,22 @@ class ConTrackScreenshotsTest {
                 NetworkAuditScreen(
                     state = state,
                     onShowInGraph = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun captureSettings() {
+        val state = sampleState()
+        paparazzi.snapshot("05-settings") {
+            ConTrackTheme {
+                SettingsScreen(
+                    state = state,
+                    onSaveServerUrl = {},
+                    onTrustLocalTlsChange = {},
+                    onMockModeChange = {},
+                    onTestHealth = { _, _ -> },
                 )
             }
         }
