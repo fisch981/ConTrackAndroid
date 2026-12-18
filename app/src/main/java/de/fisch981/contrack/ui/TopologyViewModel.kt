@@ -404,6 +404,10 @@ data class TopologyUiState(
     val inspectorTarget: InspectorTarget? = null,
     val healthCheckResult: String? = null,
     val healthCheckRunning: Boolean = false,
+    val ipAliases: Map<String, String> = emptyMap(),
+    val ipAliasesLoading: Boolean = false,
+    val ipAliasesSaving: Boolean = false,
+    val ipAliasesError: String? = null,
 )
 
 private data class FilterParams(
@@ -661,6 +665,93 @@ class TopologyViewModel(application: Application) : AndroidViewModel(application
                         onSuccess = { body -> "OK: $body" },
                         onFailure = { err -> "Fehler: ${err.message}" },
                     ),
+                )
+            }
+        }
+    }
+
+    fun clearIpAliasesError() {
+        _uiState.update { it.copy(ipAliasesError = null) }
+    }
+
+    fun loadIpAliases() {
+        val settings = _uiState.value.settings
+        if (settings.mockMode || settings.serverUrl.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    ipAliasesLoading = false,
+                    ipAliasesError = "Im Demo-Modus oder ohne Server-URL nicht verfügbar.",
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(ipAliasesLoading = true, ipAliasesError = null) }
+            val result = TopologyWebSocketClient.fetchIpAliases(settings.serverUrl, settings.trustLocalTls)
+            _uiState.update { state ->
+                result.fold(
+                    onSuccess = { aliases ->
+                        state.copy(ipAliases = aliases, ipAliasesLoading = false, ipAliasesError = null)
+                    },
+                    onFailure = { err ->
+                        state.copy(ipAliasesLoading = false, ipAliasesError = err.message ?: "Fehler beim Laden der IP-Namen")
+                    },
+                )
+            }
+        }
+    }
+
+    fun saveIpAlias(ip: String, name: String, onSuccess: () -> Unit = {}) {
+        val trimmedIp = ip.trim()
+        val trimmedName = name.trim()
+        if (trimmedIp.isBlank() || trimmedName.isBlank()) {
+            _uiState.update { it.copy(ipAliasesError = "Bitte IP-Adresse und Name eingeben.") }
+            return
+        }
+        val settings = _uiState.value.settings
+        if (settings.mockMode || settings.serverUrl.isBlank()) {
+            _uiState.update { it.copy(ipAliasesError = "Im Demo-Modus oder ohne Server-URL nicht verfügbar.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(ipAliasesSaving = true, ipAliasesError = null) }
+            val result = TopologyWebSocketClient.saveIpAlias(
+                baseUrl = settings.serverUrl,
+                trustLocalTls = settings.trustLocalTls,
+                ip = trimmedIp,
+                name = trimmedName,
+            )
+            result.fold(
+                onSuccess = { aliases ->
+                    _uiState.update { it.copy(ipAliases = aliases, ipAliasesSaving = false, ipAliasesError = null) }
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(ipAliasesSaving = false, ipAliasesError = err.message ?: "Speichern fehlgeschlagen")
+                    }
+                },
+            )
+        }
+    }
+
+    fun deleteIpAlias(ip: String) {
+        val settings = _uiState.value.settings
+        if (settings.mockMode || settings.serverUrl.isBlank()) {
+            _uiState.update { it.copy(ipAliasesError = "Im Demo-Modus oder ohne Server-URL nicht verfügbar.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(ipAliasesError = null) }
+            val result = TopologyWebSocketClient.deleteIpAlias(
+                baseUrl = settings.serverUrl,
+                trustLocalTls = settings.trustLocalTls,
+                ip = ip,
+            )
+            _uiState.update { state ->
+                result.fold(
+                    onSuccess = { aliases -> state.copy(ipAliases = aliases, ipAliasesError = null) },
+                    onFailure = { err -> state.copy(ipAliasesError = err.message ?: "Löschen fehlgeschlagen") },
                 )
             }
         }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -54,6 +55,7 @@ import de.fisch981.contrack.ui.TopologyViewModel
 import de.fisch981.contrack.ui.components.BadgePill
 import de.fisch981.contrack.ui.components.FilterBarSheet
 import de.fisch981.contrack.ui.components.InspectorBottomSheet
+import de.fisch981.contrack.ui.components.IpAliasesBottomSheet
 import de.fisch981.contrack.ui.screens.GraphScreen
 import de.fisch981.contrack.ui.screens.NetworkAuditScreen
 import de.fisch981.contrack.ui.screens.SettingsScreen
@@ -80,6 +82,7 @@ fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
     val state by vm.uiState.collectAsState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var filterSheetOpen by remember { mutableStateOf(false) }
+    var aliasesSheetOpen by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, vm) {
@@ -131,6 +134,16 @@ fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
                             imageVector = if (state.paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                             contentDescription = "Pause/Resume",
                             tint = if (state.paused) ConTrackColors.EmeraldLive else ConTrackColors.AmberAccent,
+                        )
+                    }
+                    IconButton(onClick = {
+                        aliasesSheetOpen = true
+                        vm.loadIpAliases()
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.Label,
+                            contentDescription = "IP-Namen",
+                            tint = ConTrackColors.CyanInternal,
                         )
                     }
                     IconButton(onClick = { filterSheetOpen = true }) {
@@ -267,4 +280,19 @@ fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
             }
         },
     )
+
+    if (aliasesSheetOpen) {
+        IpAliasesBottomSheet(
+            aliases = state.ipAliases,
+            loading = state.ipAliasesLoading,
+            saving = state.ipAliasesSaving,
+            error = state.ipAliasesError,
+            onSave = vm::saveIpAlias,
+            onDelete = vm::deleteIpAlias,
+            onDismiss = {
+                aliasesSheetOpen = false
+                vm.clearIpAliasesError()
+            },
+        )
+    }
 }

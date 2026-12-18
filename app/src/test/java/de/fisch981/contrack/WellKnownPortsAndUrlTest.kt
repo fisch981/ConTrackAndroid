@@ -42,13 +42,14 @@ class WellKnownPortsAndUrlTest {
 
     @Test
     fun urlBuilders_formatWsAndHealthEndpoints() {
-        assertEquals(
-            "wss://contrack.example.com/ws/topology",
-            TopologyWebSocketClient.toWebSocketUrl("https://contrack.example.com/"),
-        )
-        assertEquals(
-            "https://contrack.example.com/api/health",
-            TopologyWebSocketClient.toHealthUrl("wss://contrack.example.com"),
-        )
+        assertEquals("wss://contrack.example.com/ws/topology", TopologyWebSocketClient.toWebSocketUrl("contrack.example.com/"))
+        assertEquals("ws://192.168.1.10:8000/ws/topology", TopologyWebSocketClient.toWebSocketUrl("http://192.168.1.10:8000/"))
+        assertEquals("https://contrack.example.com/api/health", TopologyWebSocketClient.toHealthUrl("wss://contrack.example.com/"))
+    }
+
+    @Test
+    fun toAliasesUrl_and_toDeleteAliasUrl_buildExpectedEndpoints() {
+        assertEquals("https://contrack.local/api/aliases", TopologyWebSocketClient.toAliasesUrl("contrack.local/"))
+        assertEquals("http://192.168.1.10:8080/api/aliases/100.78.235.86", TopologyWebSocketClient.toDeleteAliasUrl("http://192.168.1.10:8080", "100.78.235.86"))
     }
 }

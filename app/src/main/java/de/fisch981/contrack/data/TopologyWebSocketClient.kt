@@ -9,13 +9,18 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.net.URLEncoder
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
@@ -85,15 +90,23 @@ object TopologyWebSocketClient {
         return "$wsBase/ws/topology"
     }
 
-    fun toHealthUrl(baseUrl: String): String {
+    private fun toHttpBaseUrl(baseUrl: String): String {
         val cleaned = baseUrl.trim().trimEnd('/')
-        val httpBase = when {
+        return when {
             cleaned.startsWith("wss://", ignoreCase = true) -> "https://" + cleaned.removePrefix("wss://")
             cleaned.startsWith("ws://", ignoreCase = true) -> "http://" + cleaned.removePrefix("ws://")
             cleaned.startsWith("https://", ignoreCase = true) || cleaned.startsWith("http://", ignoreCase = true) -> cleaned
             else -> "https://$cleaned"
         }
-        return "$httpBase/api/health"
+    }
+
+    fun toHealthUrl(baseUrl: String): String = "${toHttpBaseUrl(baseUrl)}/api/health"
+
+    fun toAliasesUrl(baseUrl: String): String = "${toHttpBaseUrl(baseUrl)}/api/aliases"
+
+    fun toDeleteAliasUrl(baseUrl: String, ip: String): String {
+        val encoded = URLEncoder.encode(ip, "UTF-8").replace("+", "%20")
+        return "${toAliasesUrl(baseUrl)}/$encoded"
     }
 
     fun streamTopology(baseUrl: String, trustLocalTls: Boolean): Flow<WsStreamEvent> = flow {
@@ -163,6 +176,82 @@ object TopologyWebSocketClient {
                     error("HTTP ${resp.code}: $body")
                 }
                 body.ifBlank { "HTTP ${resp.code} OK" }
+            }
+        }
+    }
+
+    @Serializable
+    private data class IpAliasesResponse(
+        val aliases: Map<String, String> = emptyMap(),
+        val detail: String? = null,
+    )
+
+    @Serializable
+    private data class IpAliasRequest(
+        val ip: String,
+        val name: String,
+    )
+
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    suspend fun fetchIpAliases(baseUrl: String, trustLocalTls: Boolean): Result<Map<String, String>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = getClient(trustLocalTls)
+                val request = Request.Builder().url(toAliasesUrl(baseUrl)).get().build()
+                client.newCall(request).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    val parsed = runCatching { json.decodeFromString<IpAliasesResponse>(body) }.getOrNull()
+                    if (!resp.isSuccessful) {
+                        error(parsed?.detail ?: "HTTP ${resp.code}")
+                    }
+                    parsed?.aliases ?: emptyMap()
+                }
+            }
+        }
+
+    suspend fun saveIpAlias(
+        baseUrl: String,
+        trustLocalTls: Boolean,
+        ip: String,
+        name: String,
+    ): Result<Map<String, String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = getClient(trustLocalTls)
+            val payload = json.encodeToString(IpAliasRequest(ip = ip.trim(), name = name.trim()))
+            val request = Request.Builder()
+                .url(toAliasesUrl(baseUrl))
+                .put(payload.toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(request).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                val parsed = runCatching { json.decodeFromString<IpAliasesResponse>(body) }.getOrNull()
+                if (!resp.isSuccessful) {
+                    error(parsed?.detail ?: "Speichern fehlgeschlagen (HTTP ${resp.code})")
+                }
+                parsed?.aliases ?: emptyMap()
+            }
+        }
+    }
+
+    suspend fun deleteIpAlias(
+        baseUrl: String,
+        trustLocalTls: Boolean,
+        ip: String,
+    ): Result<Map<String, String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = getClient(trustLocalTls)
+            val request = Request.Builder()
+                .url(toDeleteAliasUrl(baseUrl, ip))
+                .delete()
+                .build()
+            client.newCall(request).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                val parsed = runCatching { json.decodeFromString<IpAliasesResponse>(body) }.getOrNull()
+                if (!resp.isSuccessful) {
+                    error(parsed?.detail ?: "Löschen fehlgeschlagen (HTTP ${resp.code})")
+                }
+                parsed?.aliases ?: emptyMap()
             }
         }
     }

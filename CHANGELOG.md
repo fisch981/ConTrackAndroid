@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.4.0] - 2026-12-18
+
+### Deutsch
+- Automatisches Update
+
+### English
+- Automatic update
+
 ## [1.3.0] - 2026-12-18
 
 ### Deutsch
