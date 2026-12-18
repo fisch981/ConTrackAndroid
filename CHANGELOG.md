@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.3.0] - 2026-12-18
+
+### Deutsch
+- Graph-Korridore: Vertikale Korridor-Ausweichlogik (`findClearVerticalX`) verhindert das Durchkreuzen von Gruppen- und Container-Boxen.
+
+### English
+- Graph corridors: Added vertical corridor obstacle avoidance (`findClearVerticalX`) to prevent edges from crossing group and container boxes.
+
 ## [1.2.3] - 2026-12-18
 
 ### Deutsch

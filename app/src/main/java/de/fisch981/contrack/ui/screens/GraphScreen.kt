@@ -99,6 +99,9 @@ private data class GraphGeometry(
     val nodeWidthPx: Float,
     val maxContainerRightPx: Float,
     val extLeftPx: Float,
+    val nodeGroupById: Map<String, String>,
+    val groupColByName: Map<String, Int>,
+    val corridorXAfterCol: Map<Int, Float>,
 )
 
 private data class GraphLayout(
@@ -291,9 +294,17 @@ private fun orderLayersByBarycenter(
 }
 
 private fun buildRoundedOrthogonalPath(
-    points: List<Offset>,
+    rawPoints: List<Offset>,
     cornerRadius: Float,
 ): Pair<Path, Offset> {
+    val points = mutableListOf<Offset>()
+    for (p in rawPoints) {
+        val prev = points.lastOrNull()
+        if (prev == null || abs(prev.x - p.x) > 0.5f || abs(prev.y - p.y) > 0.5f) {
+            points.add(p)
+        }
+    }
+
     val path = Path()
     if (points.isEmpty()) return path to Offset.Zero
     if (points.size == 1) {
@@ -307,18 +318,24 @@ private fun buildRoundedOrthogonalPath(
         val curr = points[i]
         val next = points[i + 1]
 
-        val d1 = hypot(curr.x - prev.x, curr.y - prev.y)
-        val d2 = hypot(next.x - curr.x, next.y - curr.y)
-        val r = min(cornerRadius, min(d1, d2) / 2f)
+        val dx1 = curr.x - prev.x
+        val dy1 = curr.y - prev.y
+        val dx2 = next.x - curr.x
+        val dy2 = next.y - curr.y
+        val d1 = hypot(dx1, dy1)
+        val d2 = hypot(dx2, dy2)
+        if (d1 < 0.5f || d2 < 0.5f) continue
+        if (abs(dx1 * dy2 - dy1 * dx2) < 0.5f) continue
 
-        if (r > 0.5f && d1 > 0.5f && d2 > 0.5f) {
+        val r = min(cornerRadius, min(d1, d2) / 2f)
+        if (r > 0.5f) {
             val pBefore = Offset(
-                curr.x - (curr.x - prev.x) / d1 * r,
-                curr.y - (curr.y - prev.y) / d1 * r,
+                curr.x - dx1 / d1 * r,
+                curr.y - dy1 / d1 * r,
             )
             val pAfter = Offset(
-                curr.x + (next.x - curr.x) / d2 * r,
-                curr.y + (next.y - curr.y) / d2 * r,
+                curr.x + dx2 / d2 * r,
+                curr.y + dy2 / d2 * r,
             )
             path.lineTo(pBefore.x, pBefore.y)
             path.quadraticBezierTo(curr.x, curr.y, pAfter.x, pAfter.y)
@@ -328,8 +345,12 @@ private fun buildRoundedOrthogonalPath(
     }
     path.lineTo(points.last().x, points.last().y)
 
-    // Midpoint on the central segment for crisp label placement
+    // Midpoint on the central horizontal/detour segment for crisp label placement
     val midPoint = when {
+        points.size >= 6 -> Offset(
+            (points[2].x + points[3].x) / 2f,
+            (points[2].y + points[3].y) / 2f,
+        )
         points.size >= 4 -> Offset(
             (points[1].x + points[2].x) / 2f,
             (points[1].y + points[2].y) / 2f,
@@ -371,6 +392,9 @@ fun GraphScreen(
         with(density) {
             val groups = mutableListOf<PositionedGroup>()
             val boxRects = mutableMapOf<String, Rect>()
+            val nodeGroupById = mutableMapOf<String, String>()
+            val groupColByName = mutableMapOf<String, Int>()
+            val corridorXAfterCol = mutableMapOf<Int, Float>()
 
             val nodeW = 192.dp.toPx()
             val nodeH = (64f * fontScale).dp.toPx()
@@ -538,6 +562,7 @@ fun GraphScreen(
 
                 val groupOrigins = mutableMapOf<String, Offset>()
                 var cursorX = startX
+                corridorXAfterCol[-1] = startX - groupGapX / 2f
                 groupCols.forEachIndexed { colIdx, colGroups ->
                     if (colIdx == 0) {
                         colGroups.sortWith(
@@ -574,6 +599,7 @@ fun GraphScreen(
                         val (gW, gH) = groupSizes[gName] ?: (320f to 200f)
                         val origin = Offset(cursorX, cursorY)
                         groupOrigins[gName] = origin
+                        groupColByName[gName] = colIdx
                         groups.add(
                             PositionedGroup(
                                 name = gName,
@@ -585,11 +611,13 @@ fun GraphScreen(
                             val x = origin.x + local.x
                             val y = origin.y + local.y
                             boxRects[cid] = Rect(x, y, x + nodeW, y + nodeH)
+                            nodeGroupById[cid] = gName
                         }
                         cursorY += gH + groupGapY
                         colMaxWidth = maxOf(colMaxWidth, gW)
                     }
 
+                    corridorXAfterCol[colIdx] = cursorX + colMaxWidth + groupGapX / 2f
                     maxRight = maxOf(maxRight, cursorX + colMaxWidth)
                     cursorX += colMaxWidth + groupGapX
                 }
@@ -643,6 +671,9 @@ fun GraphScreen(
                 nodeWidthPx = nodeW,
                 maxContainerRightPx = maxRight,
                 extLeftPx = extX,
+                nodeGroupById = nodeGroupById,
+                groupColByName = groupColByName,
+                corridorXAfterCol = corridorXAfterCol,
             )
         }
     }
@@ -901,13 +932,117 @@ fun GraphScreen(
                 }
             }
 
+            val routingMetrics = RoutingMetrics(
+                xPad = 8.dp.toPx(),
+                yPad = 12.dp.toPx(),
+                verticalXPad = 14.dp.toPx(),
+                mergeGap = 4.dp.toPx(),
+                minGap = 28.dp.toPx(),
+                margin = 14.dp.toPx(),
+                preferredOffset = 26.dp.toPx(),
+            )
+            val obstacleBoxes = buildList {
+                if (state.groupBy != GroupByMode.FLAT) {
+                    geometry.groups.forEach { g ->
+                        add(ObstacleBox("group:${g.name}", g.rect.left, g.rect.top, g.rect.right, g.rect.bottom))
+                    }
+                    state.filtered.externals.forEach { ext ->
+                        geometry.boxRects[ext.id]?.let { r ->
+                            add(ObstacleBox(ext.id, r.left, r.top, r.right, r.bottom))
+                        }
+                    }
+                } else {
+                    geometry.boxRects.forEach { (id, r) ->
+                        add(ObstacleBox(id, r.left, r.top, r.right, r.bottom))
+                    }
+                }
+            }
+            val obstacleById = obstacleBoxes.associateBy { it.id }
+
             var backwardCounter = 0
             edgeSpecs.map { spec ->
                 val (start, end) = endpoints[spec.index]!!
                 val points = when {
                     spec.srcSide == HandleSide.RIGHT && spec.dstSide == HandleSide.LEFT -> {
                         val midX = trackXByEdgeIndex[spec.index] ?: ((start.x + end.x) / 2f)
-                        listOf(start, Offset(midX, start.y), Offset(midX, end.y), end)
+                        val srcGroup = if (state.groupBy != GroupByMode.FLAT) geometry.nodeGroupById[spec.edge.source] else null
+                        val dstGroup = if (state.groupBy != GroupByMode.FLAT) geometry.nodeGroupById[spec.edge.target] else null
+                        val srcObstacleId = if (srcGroup != null) "group:$srcGroup" else spec.edge.source
+                        val dstObstacleId = if (dstGroup != null) "group:$dstGroup" else spec.edge.target
+                        val srcBox = obstacleById[srcObstacleId]
+
+                        if (srcBox != null) {
+                            val excludeIds = setOf(srcObstacleId, dstObstacleId)
+                            val fanIdx = outSlotIndex[spec.index] ?: 0
+                            val stagger = ((fanIdx % 5) - 2) * 12.dp.toPx()
+                            val laneStagger = ((fanIdx % 5) - 2) * 7.dp.toPx()
+                            val preferredGutterX = if (srcGroup != null) {
+                                val srcCol = geometry.groupColByName[srcGroup] ?: 0
+                                if (midX > start.x) {
+                                    (geometry.corridorXAfterCol[srcCol] ?: (srcBox.right + 30.dp.toPx())) + stagger
+                                } else {
+                                    (geometry.corridorXAfterCol[srcCol - 1] ?: (srcBox.left - 30.dp.toPx())) + stagger
+                                }
+                            } else {
+                                null
+                            }
+
+                            val detour = findClearHorizontalLane(
+                                sourceX = start.x,
+                                sourceY = start.y,
+                                targetY = end.y,
+                                corridorCenterX = midX,
+                                srcBox = srcBox,
+                                preferredGutterX = preferredGutterX,
+                                excludeIds = excludeIds,
+                                obstacleBoxes = obstacleBoxes,
+                                laneStagger = laneStagger,
+                                metrics = routingMetrics,
+                            )
+
+                            if (detour != null) {
+                                val routeLaneY = detour.routeLaneY
+                                val routeGutterX = findClearVerticalX(
+                                    baseX = detour.routeGutterX,
+                                    y1 = start.y,
+                                    y2 = routeLaneY,
+                                    excludeIds = excludeIds,
+                                    obstacleBoxes = obstacleBoxes,
+                                    xStagger = laneStagger,
+                                    metrics = routingMetrics,
+                                )
+                                val clearMidX = findClearVerticalX(
+                                    baseX = midX,
+                                    y1 = routeLaneY,
+                                    y2 = end.y,
+                                    excludeIds = excludeIds,
+                                    obstacleBoxes = obstacleBoxes,
+                                    xStagger = laneStagger,
+                                    metrics = routingMetrics,
+                                )
+                                listOf(
+                                    start,
+                                    Offset(routeGutterX, start.y),
+                                    Offset(routeGutterX, routeLaneY),
+                                    Offset(clearMidX, routeLaneY),
+                                    Offset(clearMidX, end.y),
+                                    end,
+                                )
+                            } else {
+                                val clearMidX = findClearVerticalX(
+                                    baseX = midX,
+                                    y1 = start.y,
+                                    y2 = end.y,
+                                    excludeIds = excludeIds,
+                                    obstacleBoxes = obstacleBoxes,
+                                    xStagger = laneStagger,
+                                    metrics = routingMetrics,
+                                )
+                                listOf(start, Offset(clearMidX, start.y), Offset(clearMidX, end.y), end)
+                            }
+                        } else {
+                            listOf(start, Offset(midX, start.y), Offset(midX, end.y), end)
+                        }
                     }
                     spec.srcSide == HandleSide.TOP && spec.dstSide == HandleSide.TOP -> {
                         val detourY = min(start.y, end.y) - topDetourBasePx - (backwardCounter++ % 4) * topDetourStepPx
