@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.2.3] - 2026-12-18
+
+### Deutsch
+- Public-Release-Vorbereitung: Neutrale Standard-Einstellungen (leere Server-URL, TLS-Prüfung standardmäßig aktiv), entkoppelte Keystore-Konfiguration, MIT-Lizenz und Paparazzi-Screenshots.
+
+### English
+- Public release preparation: neutral defaults (empty server URL, TLS verification enabled by default), decoupled keystore signing config, MIT license, and Paparazzi screenshots.
+
 ## [1.2.2] - 2026-12-17
 
 ### Deutsch

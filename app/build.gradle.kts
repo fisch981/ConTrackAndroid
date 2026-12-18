@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.paparazzi)
+    alias(libs.plugins.paparazzi) // app.cash.paparazzi
 }
 
 android {
@@ -16,8 +16,8 @@ android {
         applicationId = "de.fisch981.contrack"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.2.2"
+        versionCode = 15
+        versionName = "1.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
