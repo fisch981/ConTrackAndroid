@@ -1,6 +1,6 @@
 # ConTrack (Android)
 
-[Deutsch](#-deutsch) | [English](#-english)
+[Deutsch](#-deutsch) | [English](#-english) | [Screenshots](#-screenshots)
 
 ![Release](https://img.shields.io/github/v/release/fisch981/ConTrackAndroid?style=flat-square&color=00F0FF)
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-00E676?style=flat-square)
@@ -58,3 +58,18 @@ The latest signed release APK (`ConTrack-release.apk`) is available on GitHub Re
 
 ## 📄 Lizenz / License
 Privates Projekt / Private Project – © fisch981
+
+---
+
+## 📸 Screenshots
+
+| Container / *Containers* | Topologie-Graph / *Topology Graph* | Traffic-Feed / *Traffic Feed* | Netzwerk-Audit / *Network Audit* |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/01-containers.png" width="210" alt="Containers" /> | <img src="screenshots/02-graph.png" width="210" alt="Topology Graph" /> | <img src="screenshots/03-traffic.png" width="210" alt="Traffic Feed" /> | <img src="screenshots/04-audit.png" width="210" alt="Network Audit" /> |
+| Gruppierte Container mit Live-Metriken<br>*Grouped containers with live metrics* | Hardware-beschleunigter DAG-Graph<br>*Hardware-accelerated DAG graph* | Live- & Historien-Verbindungen<br>*Live & historical connections* | Isolations-Analyse & blockierte Routen<br>*Isolation analysis & blocked routes* |
+
+---
+
+## 📄 Lizenz / License
+
+MIT License — see [LICENSE](LICENSE).
