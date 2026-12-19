@@ -1,5 +1,7 @@
 package de.fisch981.contrack
 
+import de.fisch981.contrack.data.ConnectionEdge
+import de.fisch981.contrack.data.ExternalNode
 import de.fisch981.contrack.data.FilterMode
 import de.fisch981.contrack.data.GroupByMode
 import de.fisch981.contrack.data.HistoryWindow
@@ -208,5 +210,67 @@ class TopologyFilterEngineTest {
         assertTrue(res.externals.filter { !it.isPrivate }.size == 1)
         assertTrue(res.externals.any { it.isPrivate })
         assertTrue(res.edges.any { it.isExternal && it.target == TopologyFilterEngine.INTERNET_NODE_ID })
+    }
+
+    @Test
+    fun tailscaleIpDetectionMatchesExpectedRanges() {
+        assertTrue(TopologyFilterEngine.isTailscaleIp("100.64.0.1"))
+        assertTrue(TopologyFilterEngine.isTailscaleIp("100.127.255.254"))
+        assertTrue(TopologyFilterEngine.isTailscaleIp("fd7a:115c:a1e0::1"))
+        assertFalse(TopologyFilterEngine.isTailscaleIp("100.63.255.255"))
+        assertFalse(TopologyFilterEngine.isTailscaleIp("100.128.0.1"))
+        assertFalse(TopologyFilterEngine.isTailscaleIp("1.1.1.1"))
+        assertFalse(TopologyFilterEngine.isTailscaleIp("192.168.1.1"))
+    }
+
+    @Test
+    fun groupInternetKeepsTailscaleTargetsSeparate() {
+        val base = MockTopologyProvider.nextSnapshot()
+        val tsNode = ExternalNode(
+            id = "ext:100.64.0.42",
+            ip = "100.64.0.42",
+            hostname = "nas.tailnet.ts.net",
+            isPrivate = false,
+            isTailscale = true,
+            ports = listOf(445),
+            connectionCount = 1,
+            isActive = true,
+        )
+        val firstContainerId = base.containers.first().id
+        val tsEdge = ConnectionEdge(
+            id = "e-ts-test",
+            source = firstContainerId,
+            target = tsNode.id,
+            sourceIp = "172.20.0.10",
+            sourcePort = 51234,
+            targetIp = tsNode.ip,
+            targetPort = 445,
+            protocol = "tcp",
+            state = "ESTABLISHED",
+            isExternal = true,
+            targetHostname = tsNode.hostname,
+            count = 1,
+            isActive = true,
+        )
+        val snap = base.copy(
+            externalNodes = base.externalNodes + tsNode,
+            edges = base.edges + tsEdge,
+        )
+
+        val res = TopologyFilterEngine.filter(
+            snapshot = snap,
+            groupBy = GroupByMode.STACK,
+            filterMode = FilterMode.ALL,
+            historyWindow = HistoryWindow.HOUR_24,
+            selectedPortProtos = emptySet(),
+            searchQuery = "",
+            selectedNodeIds = emptySet(),
+            isolateSelected = true,
+            groupInternet = true,
+        )
+
+        assertTrue(res.externals.any { it.id == tsNode.id })
+        assertTrue(res.edges.any { it.target == tsNode.id })
+        assertTrue(res.externals.any { it.id == TopologyFilterEngine.INTERNET_NODE_ID })
     }
 }

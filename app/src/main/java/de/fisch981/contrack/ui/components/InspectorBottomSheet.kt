@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import de.fisch981.contrack.data.TopologySnapshot
 import de.fisch981.contrack.data.WellKnownPorts
 import de.fisch981.contrack.ui.InspectorTarget
+import de.fisch981.contrack.ui.TopologyFilterEngine
 import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlin.math.roundToInt
 
@@ -231,18 +232,26 @@ fun InspectorBottomSheet(
 
                 is InspectorTarget.External -> {
                     val ext = snapshot?.externalNodes?.firstOrNull { it.id == target.node.id } ?: target.node
+                    val isTs = TopologyFilterEngine.isTailscaleNode(ext)
+                    val isLan = !isTs && ext.isPrivate
+                    val accentColor = when {
+                        !ext.isActive -> ConTrackColors.AmberAccent
+                        isTs -> ConTrackColors.PurpleTailscale
+                        isLan -> ConTrackColors.AmberAccent
+                        else -> ConTrackColors.PinkExternal
+                    }
                     val callers = snapshot?.edges?.filter { it.target == ext.id }.orEmpty()
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(ext.hostname ?: ext.ip, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         BadgePill(
-                            if (!ext.isActive) "HIST" else if (ext.isPrivate) "LAN" else "INTERNET",
-                            if (!ext.isActive || ext.isPrivate) ConTrackColors.AmberAccent else ConTrackColors.PinkExternal,
+                            if (!ext.isActive) "HIST" else if (isTs) "TAILSCALE" else if (isLan) "LAN" else "INTERNET",
+                            accentColor,
                         )
                     }
 
                     InfoCard {
-                        KeyValueRow("Reverse-DNS Domain", ext.hostname ?: "Nicht aufgelöst", valueColor = ConTrackColors.PinkExternal, mono = true)
+                        KeyValueRow("Reverse-DNS Domain", ext.hostname ?: "Nicht aufgelöst", valueColor = if (isTs) ConTrackColors.PurpleTailscale else ConTrackColors.PinkExternal, mono = true)
                         KeyValueRow("IP-Adresse", ext.ip, mono = true)
                         KeyValueRow("Ziel-Ports", ext.ports.joinToString(", ") { ":$it" }, mono = true)
                     }
@@ -252,7 +261,7 @@ fun InspectorBottomSheet(
                             ClickableLinkRow(
                                 label = containerNames[e.source] ?: e.source,
                                 trailing = ":${e.targetPort}/${e.protocol}",
-                                trailingColor = if (e.isActive) ConTrackColors.PinkExternal else ConTrackColors.AmberAccent,
+                                trailingColor = if (!e.isActive) ConTrackColors.AmberAccent else if (isTs) ConTrackColors.PurpleTailscale else ConTrackColors.PinkExternal,
                                 onClick = { onSelectContainerId(e.source) },
                             )
                         }

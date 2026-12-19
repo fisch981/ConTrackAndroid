@@ -84,6 +84,7 @@ private data class PositionedBox(
     val isExternal: Boolean,
     val isActive: Boolean,
     val isPrivate: Boolean,
+    val isTailscale: Boolean = false,
 )
 
 private data class PositionedGroup(
@@ -703,10 +704,12 @@ fun GraphScreen(
             }
             val hasDistinctHost = !ext.hostname.isNullOrBlank() && ext.hostname != ext.ip
             val title = if (hasDistinctHost) ext.hostname!! else ext.ip
+            val isTs = TopologyFilterEngine.isTailscaleNode(ext)
+            val isLan = !isTs && ext.isPrivate
             val subtitle = if (hasDistinctHost) {
                 if (formattedPorts.isNotEmpty()) "${ext.ip} • $formattedPorts" else ext.ip
             } else {
-                formattedPorts.ifEmpty { if (ext.isPrivate) "LAN / Privat" else "Extern" }
+                formattedPorts.ifEmpty { if (isTs) "Tailscale" else if (isLan) "LAN / Privat" else "Extern" }
             }
             boxes[ext.id] = PositionedBox(
                 id = ext.id,
@@ -715,7 +718,8 @@ fun GraphScreen(
                 subtitle = subtitle,
                 isExternal = true,
                 isActive = ext.isActive,
-                isPrivate = ext.isPrivate,
+                isPrivate = isLan,
+                isTailscale = isTs,
             )
         }
         GraphLayout(
@@ -1439,6 +1443,7 @@ fun GraphScreen(
                             isSearchMatch -> ConTrackColors.AmberAccent
                             isSelected || isFocused -> ConTrackColors.CyanInternal
                             box.isExternal && !box.isActive -> ConTrackColors.AmberAccent.copy(alpha = 0.6f)
+                            box.isExternal && box.isTailscale -> ConTrackColors.PurpleTailscale
                             box.isExternal && box.isPrivate -> ConTrackColors.AmberAccent
                             box.isExternal -> ConTrackColors.PinkExternal
                             else -> ConTrackColors.Border
@@ -1459,7 +1464,9 @@ fun GraphScreen(
                         )
 
                         val dotColor = when {
-                            box.isExternal && (!box.isActive || box.isPrivate) -> ConTrackColors.AmberAccent
+                            box.isExternal && !box.isActive -> ConTrackColors.AmberAccent
+                            box.isExternal && box.isTailscale -> ConTrackColors.PurpleTailscale
+                            box.isExternal && box.isPrivate -> ConTrackColors.AmberAccent
                             box.isExternal -> ConTrackColors.PinkExternal
                             box.isActive -> ConTrackColors.EmeraldLive
                             else -> ConTrackColors.AmberAccent

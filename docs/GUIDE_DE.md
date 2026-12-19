@@ -53,6 +53,7 @@ Ab Version `1.4.0` prüft die App automatisch beim Start (sowie manuell über di
 - **Zeitraum:** Wähle zwischen `Nur Live` und historischen Fenstern bis `7 Tage` (`HIST`).
 - **Filter:** Kombiniere Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) mit dynamischen Port/Protokoll-Filtern (inkl. Dienstnamen wie `HTTPS`, `PostgreSQL`, `Redis`).
 - **Gateway- & IP-Namen:** Vom Server automatisch erkannte `Docker-Gateway (<Netz>)`-Namen sowie eigene IP-Aliase (z. B. Tailscale-Geräte) werden direkt angezeigt.
+- **Tailscale-Ziele (`TAILSCALE`):** Adressen in `100.64.0.0/10` und `fd7a:115c:a1e0::/48` werden separat violett mit dem Badge **`TAILSCALE`** dargestellt und bei aktivierter Option **„Internet bündeln“** bewusst nicht in den `Internet`-Block zusammengefasst.
 
 ### 3.4 Audit-Tab (Netzwerk- & Isolations-Audit)
 

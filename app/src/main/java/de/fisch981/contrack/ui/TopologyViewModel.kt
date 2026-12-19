@@ -66,14 +66,34 @@ data class FilteredTopology(
 object TopologyFilterEngine {
     const val INTERNET_NODE_ID = "ext:internet"
 
+    /**
+     * Returns true if the given IP belongs to Tailscale address space:
+     * - IPv4 CGNAT / Tailscale: 100.64.0.0/10
+     * - IPv6 Tailscale ULA: fd7a:115c:a1e0::/48
+     */
+    fun isTailscaleIp(ip: String): Boolean {
+        val value = ip.trim().lowercase()
+        if (value.isEmpty()) return false
+        if (value.contains(':')) {
+            return value.startsWith("fd7a:115c:a1e0:")
+        }
+        val parts = value.split('.')
+        if (parts.size != 4) return false
+        val nums = parts.map { it.toIntOrNull() ?: return false }
+        if (nums.any { it !in 0..255 }) return false
+        return nums[0] == 100 && nums[1] in 64..127
+    }
+
+    fun isTailscaleNode(ext: ExternalNode): Boolean = ext.isTailscale || isTailscaleIp(ext.ip)
+
     fun collapseInternetTargets(snapshot: TopologySnapshot): TopologySnapshot {
         val internetExts = mutableListOf<ExternalNode>()
-        val lanExts = mutableListOf<ExternalNode>()
+        val separateExts = mutableListOf<ExternalNode>()
         val internetExtIds = hashSetOf<String>()
 
         for (ext in snapshot.externalNodes) {
-            if (ext.isPrivate) {
-                lanExts.add(ext)
+            if (ext.isPrivate || isTailscaleNode(ext)) {
+                separateExts.add(ext)
             } else {
                 internetExts.add(ext)
                 internetExtIds.add(ext.id)
@@ -148,7 +168,7 @@ object TopologyFilterEngine {
         }
 
         return snapshot.copy(
-            externalNodes = lanExts + aggregatedInternetNode,
+            externalNodes = separateExts + aggregatedInternetNode,
             edges = nonInternetEdges + aggEdgeMap.values,
         )
     }

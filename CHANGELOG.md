@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.5.0] - 2026-12-19
+
+### Deutsch
+- Tailscale-Ziele (100.64.0.0/10 & fd7a:115c:a1e0::/48) separat als eigene Kategorie TAILSCALE in Violett darstellen und aus 'Internet bündeln' ausschließen.
+
+### English
+- Classify Tailscale targets (100.64.0.0/10 & fd7a:115c:a1e0::/48) separately as a violet TAILSCALE category and keep them ungrouped when 'Internet bündeln' is enabled.
+
 ## [1.4.0] - 2026-12-18
 
 ### Deutsch

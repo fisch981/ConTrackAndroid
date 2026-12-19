@@ -16,6 +16,8 @@ object ConTrackColors {
     val CyanInternalSelected = Color(0xFF5EF7FF)
     val PinkExternal = Color(0xFFFF3E8A)
     val PinkExternalSelected = Color(0xFFFF6BA6)
+    val PurpleTailscale = Color(0xFFA855F7)
+    val PurpleTailscaleSelected = Color(0xFFC084FC)
     val IndigoHist = Color(0xFF818CF8)
     val IndigoHistSelected = Color(0xFFA5B4FC)
     val AmberAccent = Color(0xFFF59E0B)

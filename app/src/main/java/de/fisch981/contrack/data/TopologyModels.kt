@@ -79,6 +79,7 @@ data class ExternalNode(
     @SerialName("connection_count") val connectionCount: Int = 0,
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("last_seen") val lastSeen: String = "",
+    @SerialName("is_tailscale") val isTailscale: Boolean = false,
 )
 
 @Serializable

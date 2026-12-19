@@ -53,6 +53,7 @@ Starting with `v1.4.0`, the app automatically checks GitHub Releases (`fisch981/
 - **History Window:** Choose between `Live only` and historical windows up to `7d` (`HIST`).
 - **Filters:** Combine direction filters (`All`, `Active`, `Internal only`, `External`) with dynamic port/protocol filters (including service names like `HTTPS`, `PostgreSQL`, `Redis`).
 - **Gateway & Custom IP Names:** Automatic `Docker-Gateway (<network>)` labels and custom IP aliases (e.g. Tailscale devices) configured on the server are displayed automatically.
+- **Tailscale Targets (`TAILSCALE`):** Addresses in `100.64.0.0/10` and `fd7a:115c:a1e0::/48` are displayed separately in violet with a **`TAILSCALE`** badge and stay ungrouped when **“Internet bündeln”** is enabled.
 
 ### 3.4 Audit Tab (Network & Isolation Audit)
 
