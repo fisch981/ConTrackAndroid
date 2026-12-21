@@ -28,6 +28,7 @@
 
 Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den GitHub Releases bereit:
 - **[Neueste Version herunterladen](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
+- **Automatische Updates über [Obtainium](https://github.com/ImranR98/Obtainium):** `https://github.com/fisch981/ConTrackAndroid` als App-Quelle hinzufügen.
 
 ### 🛠️ Entwicklung & Build
 ```powershell
@@ -57,6 +58,7 @@ Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den Gi
 
 The latest signed release APK (`ConTrack-release.apk`) is available on GitHub Releases:
 - **[Download Latest Release](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
+- **Automatic updates via [Obtainium](https://github.com/ImranR98/Obtainium):** Add `https://github.com/fisch981/ConTrackAndroid` as an app source.
 
 ### 🛠️ Development & Build
 ```powershell
