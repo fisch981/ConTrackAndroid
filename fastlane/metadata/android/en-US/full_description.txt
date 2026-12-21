@@ -1,0 +1,9 @@
+ConTrack for Android is a native Jetpack Compose client for the ConTrack topology server. It visualizes running Docker containers, Compose stacks, networks, and active/historical TCP/UDP connections in real time.
+
+Features:
+- Container list grouped by Compose stacks, networks, images, or flat list with live CPU/RAM gauges
+- Hardware-accelerated topology graph (Compose Canvas) with DAG layout and smooth-step routing
+- Live & historical traffic feed with direction, port, and protocol filters
+- Network & isolation audit tab for bridge pairs and blocked routes
+- Detail inspector bottom sheet for open ports, reverse-DNS, and mounts
+- Homelab TLS support (optional self-signed certificates) & built-in offline mock mode
