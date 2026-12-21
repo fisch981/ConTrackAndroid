@@ -23,6 +23,9 @@
 - **Heimnetz- & Mock-Modus:** Konfigurierbare Server-URL, optionale Akzeptanz lokaler Self-Signed-TLS-Zertifikate, `/api/health`-Verbindungstest sowie eingebauter Offline-Mock-Modus.
 
 ### 📥 Download & Installation
+> [!IMPORTANT]
+> **Voraussetzung:** Diese App ist ein reiner Client und benötigt einen laufenden **[ConTrack-Server](https://github.com/fisch981/ConTrack)** (Docker). Ohne eigenen Server kannst du die App im eingebauten **Offline-Mock-Modus** testen.
+
 Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den GitHub Releases bereit:
 - **[Neueste Version herunterladen](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
 
@@ -49,6 +52,9 @@ Die aktuellste signierte Release-APK (`ConTrack-release.apk`) steht unter den Gi
 - **Homelab TLS & Mock Mode:** Configurable server URL, optional trust for local self-signed TLS certificates, `/api/health` check, and built-in offline mock mode.
 
 ### 📥 Download & Installation
+> [!IMPORTANT]
+> **Prerequisite:** This app is a companion client and requires a running **[ConTrack server](https://github.com/fisch981/ConTrack)** (Docker). Without a server, you can try the app using the built-in **offline mock mode**.
+
 The latest signed release APK (`ConTrack-release.apk`) is available on GitHub Releases:
 - **[Download Latest Release](https://github.com/fisch981/ConTrackAndroid/releases/latest)**
 
@@ -57,11 +63,6 @@ The latest signed release APK (`ConTrack-release.apk`) is available on GitHub Re
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat assembleRelease
 ```
-
----
-
-## 📄 Lizenz / License
-MIT License – siehe [LICENSE](LICENSE)
 
 ---
 
