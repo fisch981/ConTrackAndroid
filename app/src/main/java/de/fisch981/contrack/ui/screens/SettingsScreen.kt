@@ -15,7 +15,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import de.fisch981.contrack.BuildConfig
 import de.fisch981.contrack.data.TopologyWebSocketClient
 import de.fisch981.contrack.ui.TopologyUiState
+import de.fisch981.contrack.ui.components.ProgressActionButton
+import de.fisch981.contrack.ui.components.SquashSwitch
 import de.fisch981.contrack.ui.theme.ConTrackColors
 
 @Composable
@@ -90,14 +91,14 @@ fun SettingsScreen(
             ) {
                 Text("URL speichern", fontWeight = FontWeight.SemiBold)
             }
-            Button(
+            ProgressActionButton(
+                loading = state.healthCheckRunning,
+                idleLabel = "Verbindung testen",
+                loadingLabel = "Prüfe...",
                 onClick = { onTestHealth(urlDraft, state.settings.trustLocalTls) },
-                enabled = !state.healthCheckRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = ConTrackColors.Card, contentColor = ConTrackColors.CyanInternal),
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(if (state.healthCheckRunning) "Prüfe..." else "Verbindung testen")
-            }
+            )
         }
 
         if (state.healthCheckResult != null) {
@@ -166,7 +167,7 @@ private fun SettingToggleRow(
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ConTrackColors.TextPrimary)
             Text(subtitle, fontSize = 11.sp, color = ConTrackColors.TextSecondary)
         }
-        Switch(
+        SquashSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(checkedThumbColor = ConTrackColors.CanvasBg, checkedTrackColor = ConTrackColors.CyanInternal),

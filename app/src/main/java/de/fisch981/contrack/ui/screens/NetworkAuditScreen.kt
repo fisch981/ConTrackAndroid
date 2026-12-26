@@ -52,7 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +72,7 @@ import de.fisch981.contrack.data.NetworkIsolationStatus
 import de.fisch981.contrack.data.WellKnownPorts
 import de.fisch981.contrack.ui.TopologyUiState
 import de.fisch981.contrack.ui.components.BadgePill
+import de.fisch981.contrack.ui.components.OriginAwareMenuContent
 import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,6 +86,7 @@ fun NetworkAuditScreen(
     state: TopologyUiState,
     onShowInGraph: (List<String>) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     var activeTab by remember { mutableStateOf(AuditSubTab.ISOLATION) }
     var statusFilter by remember { mutableStateOf(AuditStatusFilter.ALL) }
     var auditWindow by remember { mutableStateOf(HistoryWindow.DAY_3) }
@@ -191,21 +196,26 @@ fun NetworkAuditScreen(
                     onDismissRequest = { windowMenuOpen = false },
                     modifier = Modifier.background(ConTrackColors.Surface),
                 ) {
-                    HistoryWindow.entries.forEach { hw ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = hw.label,
-                                    fontSize = 13.sp,
-                                    color = if (hw == auditWindow) ConTrackColors.CyanInternal else ConTrackColors.TextPrimary,
-                                    fontWeight = if (hw == auditWindow) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            },
-                            onClick = {
-                                auditWindow = hw
-                                windowMenuOpen = false
-                            },
-                        )
+                    OriginAwareMenuContent(origin = TransformOrigin(1f, 0f)) {
+                        HistoryWindow.entries.forEach { hw ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = hw.label,
+                                        fontSize = 13.sp,
+                                        color = if (hw == auditWindow) ConTrackColors.CyanInternal else ConTrackColors.TextPrimary,
+                                        fontWeight = if (hw == auditWindow) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    if (hw != auditWindow) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    auditWindow = hw
+                                    windowMenuOpen = false
+                                },
+                            )
+                        }
                     }
                 }
             }

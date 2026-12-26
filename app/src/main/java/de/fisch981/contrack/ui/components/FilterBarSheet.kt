@@ -24,7 +24,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -145,7 +144,7 @@ fun FilterBarSheet(
                         )
                     }
                 }
-                Switch(
+                SquashSwitch(
                     checked = groupInternet,
                     onCheckedChange = { onToggleGroupInternet() },
                     colors = SwitchDefaults.colors(

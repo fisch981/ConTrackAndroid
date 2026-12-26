@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.6.0] - 2026-12-26
+
+### Deutsch
+- UI-Mikro-Interaktionen ergänzt: Tab pill glide mit Haptik (Container, Graph, Traffic), Toggle squash (Settings & Filter), Button to progress (Verbindungstest & IP-Aliase), Skeleton handoff beim Laden sowie Origin-aware Zeitraum-Menü im Audit (auch bei System-Animator-Skala 0 sichtbar).
+
+### English
+- Added UI micro-interactions: tab pill glide with haptics (Containers, Graph, Traffic), toggle squash (Settings & Filter), button-to-progress (health check & IP aliases), skeleton loading handoff, and origin-aware timeframe menu in Audit (visible even with system animator scale 0).
+
 ## [1.5.0] - 2026-12-19
 
 ### Deutsch

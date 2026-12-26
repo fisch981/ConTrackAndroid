@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,15 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +66,7 @@ import de.fisch981.contrack.data.WellKnownPorts
 import de.fisch981.contrack.ui.InspectorTarget
 import de.fisch981.contrack.ui.TopologyFilterEngine
 import de.fisch981.contrack.ui.TopologyUiState
+import de.fisch981.contrack.ui.components.TabPillSelector
 import de.fisch981.contrack.ui.theme.ConTrackColors
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -1204,26 +1201,20 @@ fun GraphScreen(
             .background(ConTrackColors.CanvasBg),
     ) {
         // Mode Switcher Bar (Stacks, Netze, Images, Flach)
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(ConTrackColors.Surface)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
-            GroupByMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = state.groupBy == mode,
-                    onClick = { onGroupByChange(mode) },
-                    label = { Text(mode.label, fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ConTrackColors.CyanInternal.copy(alpha = 0.2f),
-                        selectedLabelColor = ConTrackColors.CyanInternal,
-                    ),
-                )
-            }
+            TabPillSelector(
+                items = GroupByMode.entries,
+                selectedItem = state.groupBy,
+                label = { it.label },
+                onSelect = onGroupByChange,
+                accentColor = ConTrackColors.CyanInternal,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         // Non-overlapping stats strip below mode bar

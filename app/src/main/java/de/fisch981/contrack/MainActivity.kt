@@ -41,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +82,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
     val state by vm.uiState.collectAsState()
+    val haptic = LocalHapticFeedback.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var filterSheetOpen by remember { mutableStateOf(false) }
     var aliasesSheetOpen by remember { mutableStateOf(false) }
@@ -129,7 +132,10 @@ fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = vm::togglePause) {
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        vm.togglePause()
+                    }) {
                         Icon(
                             imageVector = if (state.paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                             contentDescription = "Pause/Resume",
@@ -167,35 +173,50 @@ fun ConTrackApp(vm: TopologyViewModel = viewModel()) {
                 )
                 NavigationBarItem(
                     selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
+                    onClick = {
+                        if (selectedTab != 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        selectedTab = 0
+                    },
                     icon = { Icon(Icons.Default.Dns, contentDescription = null) },
                     label = { Text("Container", fontSize = 11.sp) },
                     colors = navColors,
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
+                    onClick = {
+                        if (selectedTab != 1) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        selectedTab = 1
+                    },
                     icon = { Icon(Icons.Default.Hub, contentDescription = null) },
                     label = { Text("Graph", fontSize = 11.sp) },
                     colors = navColors,
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    onClick = {
+                        if (selectedTab != 2) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        selectedTab = 2
+                    },
                     icon = { Icon(Icons.Default.SwapVert, contentDescription = null) },
                     label = { Text("Traffic", fontSize = 11.sp) },
                     colors = navColors,
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
+                    onClick = {
+                        if (selectedTab != 3) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        selectedTab = 3
+                    },
                     icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
                     label = { Text("Audit", fontSize = 11.sp) },
                     colors = navColors,
                 )
                 NavigationBarItem(
                     selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
+                    onClick = {
+                        if (selectedTab != 4) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        selectedTab = 4
+                    },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text("Setup", fontSize = 11.sp) },
                     colors = navColors,

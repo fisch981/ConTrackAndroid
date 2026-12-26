@@ -31,8 +31,8 @@ Ab Version `1.4.0` prüft die App automatisch beim Start (sowie manuell über di
 
 <img src="../screenshots/01-containers.png" width="260" alt="Container-Tab" />
 
-- **Gruppierung:** Wechsle oben zwischen `Stacks`, `Netze`, `Images` und `Flach`.
-- **Live-Metriken:** Zeigt Status (`RUNNING`, `HEALTHY`, `EXITED`), Image, IP-Adresse sowie Live-CPU- und RAM-Auslastung.
+- **Gruppierung:** Wechsle oben per gleitendem Segmented-Umschalter (mit dezenter Haptik) zwischen `Stacks`, `Netze`, `Images` und `Flach`.
+- **Live-Metriken:** Zeigt Status (`RUNNING`, `HEALTHY`, `EXITED`), Image, IP-Adresse sowie Live-CPU- und RAM-Auslastung. Beim initialen Verbindungsaufbau erscheinen ruhige Skeleton-Platzhalterkarten.
 - **Suche:** Filtert direkt nach Container-Name, Stack, IP oder Image.
 - Tippe auf einen Container, um den **Detail-Inspector** zu öffnen.
 
@@ -51,7 +51,7 @@ Ab Version `1.4.0` prüft die App automatisch beim Start (sowie manuell über di
 <img src="../screenshots/03-traffic.png" width="260" alt="Traffic-Tab" />
 
 - **Zeitraum:** Wähle zwischen `Nur Live` und historischen Fenstern bis `7 Tage` (`HIST`).
-- **Filter:** Kombiniere Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) mit dynamischen Port/Protokoll-Filtern (inkl. Dienstnamen wie `HTTPS`, `PostgreSQL`, `Redis`).
+- **Filter:** Kombiniere Richtungsfilter (`Alle`, `Nur aktive`, `Nur interne`, `Extern`) über den gleitenden Segmented-Umschalter (mit Haptik) mit dynamischen Port/Protokoll-Filtern (inkl. Dienstnamen wie `HTTPS`, `PostgreSQL`, `Redis`). Beim ersten Laden erscheinen dezente Skeleton-Platzhalter.
 - **Gateway- & IP-Namen:** Vom Server automatisch erkannte `Docker-Gateway (<Netz>)`-Namen sowie eigene IP-Aliase (z. B. Tailscale-Geräte) werden direkt angezeigt.
 - **Tailscale-Ziele (`TAILSCALE`):** Adressen in `100.64.0.0/10` und `fd7a:115c:a1e0::/48` werden separat violett mit dem Badge **`TAILSCALE`** dargestellt und bei aktivierter Option **„Internet bündeln“** bewusst nicht in den `Internet`-Block zusammengefasst.
 
@@ -59,7 +59,7 @@ Ab Version `1.4.0` prüft die App automatisch beim Start (sowie manuell über di
 
 <img src="../screenshots/04-audit.png" width="260" alt="Audit-Tab" />
 
-- **KPI-Filterleiste:** Schneller Überblick über `Netze`, `Isolierbar`, `Internal`, `Paare` (netzwerkübergreifende Bridge-Container) und `Blockiert`.
+- **KPI-Filterleiste:** Schneller Überblick über `Netze`, `Isolierbar`, `Internal`, `Paare` (netzwerkübergreifende Bridge-Container) und `Blockiert`. Das Zeitraum-Menü oben rechts öffnet sich kontextnah aus dem Auslöser.
 - **Im Graph:** Über den Button **Im Graph** springst du direkt zur betroffenen Netzwerkgruppe im Topologie-Graphen.
 
 ---

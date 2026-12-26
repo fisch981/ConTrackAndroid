@@ -1,9 +1,11 @@
 package de.fisch981.contrack.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,8 +25,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -33,12 +32,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,10 +50,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.fisch981.contrack.data.ContainerNode
 import de.fisch981.contrack.data.GroupByMode
+import de.fisch981.contrack.ui.ConnectionStatus
 import de.fisch981.contrack.ui.InspectorTarget
 import de.fisch981.contrack.ui.TopologyUiState
 import de.fisch981.contrack.ui.components.BadgePill
+import de.fisch981.contrack.ui.components.ForceMotionDurationScale
+import de.fisch981.contrack.ui.components.SkeletonListPlaceholder
+import de.fisch981.contrack.ui.components.TabPillSelector
 import de.fisch981.contrack.ui.theme.ConTrackColors
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -98,70 +107,80 @@ fun StacksScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
 
-        // Grouping Chips (Stacks default)
-        Row(
+        // Grouping Segmented Control (Stacks default)
+        TabPillSelector(
+            items = GroupByMode.entries,
+            selectedItem = state.groupBy,
+            label = { it.label },
+            onSelect = onGroupByChange,
+            accentColor = ConTrackColors.IndigoHist,
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GroupByMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = state.groupBy == mode,
-                    onClick = { onGroupByChange(mode) },
-                    label = { Text(mode.label, fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ConTrackColors.IndigoHist.copy(alpha = 0.25f),
-                        selectedLabelColor = ConTrackColors.TextPrimary,
-                    ),
-                )
-            }
-        }
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        )
 
-        // Groups & Containers
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            state.filtered.groups.forEach { (groupName, members) ->
-                val isCollapsed = collapsed[groupName] == true
-                item(key = "hdr:$groupName") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ConTrackColors.Surface)
-                            .border(1.dp, ConTrackColors.Border, RoundedCornerShape(12.dp))
-                            .clickable { collapsed[groupName] = !isCollapsed }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(groupName, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary)
-                            BadgePill("${members.size}", ConTrackColors.CyanInternal)
-                        }
-                        Icon(
-                            imageVector = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                            contentDescription = null,
-                            tint = ConTrackColors.TextSecondary,
-                        )
+        // Groups & Containers (with skeleton handoff during initial connect)
+        val isInitialLoading = state.snapshot == null && state.connectionStatus == ConnectionStatus.CONNECTING
+        var cameFromSkeleton by remember { mutableStateOf(isInitialLoading) }
+        val contentAlpha = remember { Animatable(if (isInitialLoading) 0f else 1f) }
+
+        if (isInitialLoading) {
+            cameFromSkeleton = true
+            SkeletonListPlaceholder(count = 4, modifier = Modifier.fillMaxSize())
+        } else {
+            LaunchedEffect(cameFromSkeleton) {
+                if (cameFromSkeleton) {
+                    withContext(ForceMotionDurationScale) {
+                        contentAlpha.animateTo(1f, tween(durationMillis = 180, easing = FastOutSlowInEasing))
                     }
+                    cameFromSkeleton = false
                 }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = contentAlpha.value },
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                state.filtered.groups.forEach { (groupName, members) ->
+                    val isCollapsed = collapsed[groupName] == true
+                    item(key = "hdr:$groupName") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(ConTrackColors.Surface)
+                                .border(1.dp, ConTrackColors.Border, RoundedCornerShape(12.dp))
+                                .clickable { collapsed[groupName] = !isCollapsed }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(groupName, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = ConTrackColors.TextPrimary)
+                                BadgePill("${members.size}", ConTrackColors.CyanInternal)
+                            }
+                            Icon(
+                                imageVector = if (isCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                                contentDescription = null,
+                                tint = ConTrackColors.TextSecondary,
+                            )
+                        }
+                    }
 
-                if (!isCollapsed) {
-                    items(members, key = { "$groupName:${it.id}" }) { container ->
-                        val (activeCount, histCount) = state.filtered.edgeCountsByNode[container.id] ?: (0 to 0)
-                        val isMatch = container.id in state.filtered.searchMatchedIds
-                        ContainerCardItem(
-                            container = container,
-                            activeLinkCount = activeCount,
-                            histLinkCount = histCount,
-                            isSearchMatch = isMatch,
-                            onClick = { onInspect(InspectorTarget.Container(container)) },
-                        )
+                    if (!isCollapsed) {
+                        items(members, key = { "$groupName:${it.id}" }) { container ->
+                            val (activeCount, histCount) = state.filtered.edgeCountsByNode[container.id] ?: (0 to 0)
+                            val isMatch = container.id in state.filtered.searchMatchedIds
+                            ContainerCardItem(
+                                container = container,
+                                activeLinkCount = activeCount,
+                                histLinkCount = histCount,
+                                isSearchMatch = isMatch,
+                                onClick = { onInspect(InspectorTarget.Container(container)) },
+                            )
+                        }
                     }
                 }
             }

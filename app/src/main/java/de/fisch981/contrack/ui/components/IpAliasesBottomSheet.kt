@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Label
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -137,24 +136,24 @@ fun IpAliasesBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Button(
+            ProgressActionButton(
+                loading = saving,
+                idleLabel = "Speichern",
+                loadingLabel = "Speichern…",
+                idleIcon = Icons.Default.Add,
                 onClick = {
                     onSave(ipInput, nameInput) {
                         ipInput = ""
                         nameInput = ""
                     }
                 },
-                enabled = !saving && ipInput.isNotBlank() && nameInput.isNotBlank(),
+                enabled = ipInput.isNotBlank() && nameInput.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ConTrackColors.CyanInternal.copy(alpha = 0.2f),
                     contentColor = ConTrackColors.CyanInternal,
                 ),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(6.dp))
-                Text(if (saving) "Speichern…" else "Speichern", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
+            )
 
             if (error != null) {
                 Box(
@@ -179,7 +178,7 @@ fun IpAliasesBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 when {
-                    loading -> Text("Lade Einträge…", fontSize = 12.sp, color = ConTrackColors.TextSecondary)
+                    loading -> SkeletonListPlaceholder(count = 3, compact = true)
                     entries.isEmpty() -> Text(
                         "Noch keine eigenen IP-Namen hinterlegt.",
                         fontSize = 12.sp,

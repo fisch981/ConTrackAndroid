@@ -31,8 +31,8 @@ Starting with `v1.4.0`, the app automatically checks GitHub Releases (`fisch981/
 
 <img src="../screenshots/01-containers.png" width="260" alt="Container Tab" />
 
-- **Grouping:** Switch between `Stacks`, `Netze`, `Images`, and `Flach`.
-- **Live Metrics:** Displays status (`RUNNING`, `HEALTHY`, `EXITED`), image, IP address, and live CPU/RAM gauges.
+- **Grouping:** Switch between `Stacks`, `Netze`, `Images`, and `Flach` using the sliding segmented control (with subtle haptic feedback).
+- **Live Metrics:** Displays status (`RUNNING`, `HEALTHY`, `EXITED`), image, IP address, and live CPU/RAM gauges. Subtle skeleton placeholder cards appear during initial connection setup.
 - **Search:** Filter live by container name, stack, IP, or image.
 - Tap any container to open the **Detail Inspector**.
 
@@ -51,7 +51,7 @@ Starting with `v1.4.0`, the app automatically checks GitHub Releases (`fisch981/
 <img src="../screenshots/03-traffic.png" width="260" alt="Traffic Tab" />
 
 - **History Window:** Choose between `Live only` and historical windows up to `7d` (`HIST`).
-- **Filters:** Combine direction filters (`All`, `Active`, `Internal only`, `External`) with dynamic port/protocol filters (including service names like `HTTPS`, `PostgreSQL`, `Redis`).
+- **Filters:** Combine direction filters (`All`, `Active`, `Internal only`, `External`) via the sliding segmented control (with haptics) with dynamic port/protocol filters (including service names like `HTTPS`, `PostgreSQL`, `Redis`). Subtle skeleton placeholders appear during initial loading.
 - **Gateway & Custom IP Names:** Automatic `Docker-Gateway (<network>)` labels and custom IP aliases (e.g. Tailscale devices) configured on the server are displayed automatically.
 - **Tailscale Targets (`TAILSCALE`):** Addresses in `100.64.0.0/10` and `fd7a:115c:a1e0::/48` are displayed separately in violet with a **`TAILSCALE`** badge and stay ungrouped when **“Internet bündeln”** is enabled.
 
@@ -59,7 +59,7 @@ Starting with `v1.4.0`, the app automatically checks GitHub Releases (`fisch981/
 
 <img src="../screenshots/04-audit.png" width="260" alt="Audit Tab" />
 
-- **KPI Filter Strip:** Quick overview of `Netze`, `Isolierbar`, `Internal`, `Paare` (cross-network bridge containers), and `Blockiert`.
+- **KPI Filter Strip:** Quick overview of `Netze`, `Isolierbar`, `Internal`, `Paare` (cross-network bridge containers), and `Blockiert`. The timeframe dropdown in the top right opens directly from its trigger.
 - **Jump to Graph:** Tap **Im Graph** to jump straight to the affected network group in the Topology Graph.
 
 ---
