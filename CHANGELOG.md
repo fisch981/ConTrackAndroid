@@ -4,6 +4,14 @@ All notable changes to ConTrack Android will be documented in this file.
 
 ---
 
+## [1.6.1] - 2026-12-26
+
+### Deutsch
+- Untere Navigationsleiste auf gleitende Pill-Animation (SlidingPillSegmentedControl) und animierten Seitenwechsel (HorizontalPager) wie in ScaleHub umgestellt (auch bei System-Animator-Skala 0 aktiv).
+
+### English
+- Replaced the bottom navigation bar with a gliding pill selector (SlidingPillSegmentedControl) and animated page transitions (HorizontalPager) matching ScaleHub (active even with system animator scale 0).
+
 ## [1.6.0] - 2026-12-26
 
 ### Deutsch

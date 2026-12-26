@@ -27,6 +27,8 @@ Starting with `v1.4.0`, the app automatically checks GitHub Releases (`fisch981/
 
 ## 3. The 4 Main Tabs
 
+The bottom navigation bar uses a **gliding pill indicator** with subtle haptic feedback, and pages can also be switched with swipe gestures (disabled inside the Graph tab so pan/zoom gestures never conflict).
+
 ### 3.1 Container Tab (Default View)
 
 <img src="../screenshots/01-containers.png" width="260" alt="Container Tab" />

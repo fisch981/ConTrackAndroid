@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
@@ -34,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,10 +50,12 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.fisch981.contrack.ui.theme.ConTrackColors
@@ -417,5 +423,114 @@ fun OriginAwareMenuContent(
         },
     ) {
         content()
+    }
+}
+
+/**
+ * ScaleHub-style sliding pill segmented control for stacked icon+label bottom navigation tabs.
+ * Uses GPU-accelerated `graphicsLayer` translation and `ForceMotionDurationScale` so the gliding
+ * indicator stays smooth even when Android Developer Options disable system animations.
+ */
+@Composable
+fun SlidingPillSegmentedControl(
+    itemCount: Int,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color,
+    borderColor: Color,
+    pillColor: Color,
+    shape: RoundedCornerShape = RoundedCornerShape(50),
+    innerPadding: Dp = 4.dp,
+    itemSpacing: Dp = 2.dp,
+    itemVerticalPadding: Dp = 6.dp,
+    itemHorizontalPadding: Dp = 2.dp,
+    itemContent: @Composable ColumnScope.(index: Int, isSelected: Boolean) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val safeCount = itemCount.coerceAtLeast(1)
+    val clampedIndex = selectedIndex.coerceIn(0, safeCount - 1)
+    val animatedIndex = remember { Animatable(clampedIndex.toFloat()) }
+    var rowHeightPx by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(clampedIndex) {
+        withContext(ForceMotionDurationScale) {
+            animatedIndex.animateTo(
+                targetValue = clampedIndex.toFloat(),
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(innerPadding),
+        ) {
+            val spacingPx = with(density) { itemSpacing.toPx() }
+            val maxWidthPx = with(density) { maxWidth.toPx() }
+            val slotWidthPx = ((maxWidthPx - spacingPx * (safeCount - 1)) / safeCount)
+                .coerceAtLeast(0f)
+            val slotWidthDp = with(density) { slotWidthPx.toDp() }
+
+            if (rowHeightPx > 0 && slotWidthPx > 0f) {
+                val pillHeightDp = with(density) { rowHeightPx.toDp() }
+                Box(
+                    modifier = Modifier
+                        .width(slotWidthDp)
+                        .height(pillHeightDp)
+                        .graphicsLayer {
+                            translationX = animatedIndex.value * (slotWidthPx + spacingPx)
+                        }
+                        .clip(shape)
+                        .background(pillColor),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { rowHeightPx = it.height },
+                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (index in 0 until safeCount) {
+                    val isSelected = index == clampedIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(shape)
+                            .clickable {
+                                if (index != clampedIndex) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(index)
+                                }
+                            }
+                            .padding(
+                                vertical = itemVerticalPadding,
+                                horizontal = itemHorizontalPadding,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            itemContent(index, isSelected)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

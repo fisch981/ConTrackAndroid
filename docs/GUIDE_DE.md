@@ -27,6 +27,8 @@ Ab Version `1.4.0` prüft die App automatisch beim Start (sowie manuell über di
 
 ## 3. Die 4 Haupt-Tabs
 
+Die untere Navigationsleiste nutzt eine **gleitende Pill-Animation** mit dezenter Haptik; die Seiten lassen sich zusätzlich per Wischgeste wechseln (im Graph-Tab deaktiviert, damit Pan/Zoom nicht kollidiert).
+
 ### 3.1 Container-Tab (Standardansicht)
 
 <img src="../screenshots/01-containers.png" width="260" alt="Container-Tab" />
